@@ -2,20 +2,16 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../app/router.dart';
-import '../../data/repositories/local/content_repository.dart';
 import '../../data/repositories/local/local_save_repository.dart';
 import '../../domain/models/character.dart';
-import '../../domain/models/stats.dart';
 
 class TitleScreen extends StatefulWidget {
   const TitleScreen({
     super.key,
     this.saveRepository,
-    this.contentRepository,
   });
 
   final SaveRepository? saveRepository;
-  final ContentRepository? contentRepository;
 
   @override
   State<TitleScreen> createState() => _TitleScreenState();
@@ -23,7 +19,6 @@ class TitleScreen extends StatefulWidget {
 
 class _TitleScreenState extends State<TitleScreen> {
   late final SaveRepository _saveRepository;
-  late final ContentRepository _contentRepository;
 
   Character? _savedCharacter;
   bool _isLoadingSave = true;
@@ -32,7 +27,6 @@ class _TitleScreenState extends State<TitleScreen> {
   void initState() {
     super.initState();
     _saveRepository = widget.saveRepository ?? LocalSaveRepository();
-    _contentRepository = widget.contentRepository ?? ContentRepository();
     _loadSavedCharacter();
   }
 
@@ -81,97 +75,13 @@ class _TitleScreenState extends State<TitleScreen> {
     final character = _savedCharacter;
     if (character == null) return;
 
-    GameContentBundle? bundle;
-    try {
-      bundle = await _contentRepository.loadInitialContent();
-    } catch (_) {
-      bundle = null;
+    final targetRoute = character.isAcademyPrologueFinished
+        ? AppRouter.yearlyProgressPath
+        : AppRouter.academyPath;
+    await context.push(targetRoute);
+    if (mounted) {
+      await _loadSavedCharacter();
     }
-    if (!mounted) return;
-
-    final raceName = bundle?.findRace(character.raceId)?.name ?? character.raceId;
-    final className =
-        bundle?.findClass(character.classId)?.name ?? character.classId;
-    final traitNames = character.traitIds
-        .map((id) => bundle?.findTrait(id)?.name ?? id)
-        .join(', ');
-    final mainStatLabels = character.mainStats
-        .map((stat) => '${stat.label}(${stat.shortLabel})')
-        .join(', ');
-    final latestChronicle =
-        character.chronicle.isNotEmpty ? character.chronicle.last.narrativeText : '';
-
-    await showDialog<void>(
-      context: context,
-      builder: (context) => AlertDialog(
-        backgroundColor: const Color(0xFF191C2B),
-        title: Text('${character.name} · ${character.age}세'),
-        content: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                '$raceName · $className · 아카데미 ${character.academyPhase.label}',
-                style: const TextStyle(color: Color(0xFFE8DCC3)),
-              ),
-              const SizedBox(height: 12),
-              Text(
-                '주력 능력치(고정): $mainStatLabels',
-                style: const TextStyle(color: Color(0xFFB99B61)),
-              ),
-              const SizedBox(height: 4),
-              Text('특성: $traitNames'),
-              const SizedBox(height: 12),
-              Wrap(
-                spacing: 8,
-                runSpacing: 6,
-                children: StatType.values.map((type) {
-                  final isMain = character.isMainStat(type);
-                  return Chip(
-                    label: Text(
-                      '${type.shortLabel} ${character.stats.getDisplayValue(type)}',
-                      style: TextStyle(
-                        color: isMain
-                            ? const Color(0xFF10121B)
-                            : const Color(0xFFE8DCC3),
-                        fontWeight: isMain ? FontWeight.bold : FontWeight.normal,
-                      ),
-                    ),
-                    backgroundColor: isMain
-                        ? const Color(0xFFB99B61)
-                        : const Color(0xFF252638),
-                    side: BorderSide.none,
-                  );
-                }).toList(),
-              ),
-              if (latestChronicle.isNotEmpty) ...[
-                const SizedBox(height: 12),
-                Text(
-                  latestChronicle,
-                  style: const TextStyle(
-                    fontSize: 13,
-                    color: Color(0xFFB9B2A5),
-                    height: 1.4,
-                  ),
-                ),
-              ],
-              const SizedBox(height: 12),
-              const Text(
-                '아카데미·연간 이벤트 진행 화면은 다음 단계(2주차)에서 연결됩니다.',
-                style: TextStyle(fontSize: 12, color: Colors.white54),
-              ),
-            ],
-          ),
-        ),
-        actions: [
-          FilledButton(
-            onPressed: () => Navigator.of(context).pop(),
-            child: const Text('닫기'),
-          ),
-        ],
-      ),
-    );
   }
 
   @override

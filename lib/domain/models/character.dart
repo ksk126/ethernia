@@ -50,6 +50,25 @@ class CharacterEventState {
   final int? deadline;
   final String? result;
 
+  bool get isPending =>
+      status == EventStatus.requiredPending || status == EventStatus.deferrable;
+
+  CharacterEventState copyWith({
+    EventStatus? status,
+    int? deferCount,
+    int? deadline,
+    String? result,
+  }) {
+    return CharacterEventState(
+      eventId: eventId,
+      status: status ?? this.status,
+      appearedAtAge: appearedAtAge,
+      deferCount: deferCount ?? this.deferCount,
+      deadline: deadline ?? this.deadline,
+      result: result ?? this.result,
+    );
+  }
+
   Map<String, dynamic> toJson() {
     return {
       'eventId': eventId,
@@ -123,6 +142,7 @@ class Character {
     Set<String> flags = const {},
     List<CharacterEventState> eventStates = const [],
     List<ChronicleEntry> chronicle = const [],
+    List<String> pendingFollowUpIds = const [],
     this.runStatus = RunStatus.active,
     this.endingId,
     this.isAcademyTopGraduate = false,
@@ -133,7 +153,8 @@ class Character {
        relationships = Map.unmodifiable(relationships),
        flags = Set.unmodifiable(flags),
        eventStates = List.unmodifiable(eventStates),
-       chronicle = List.unmodifiable(chronicle);
+       chronicle = List.unmodifiable(chronicle),
+       pendingFollowUpIds = List.unmodifiable(pendingFollowUpIds);
 
   factory Character.fromJson(Map<String, dynamic> json) {
     final rawMainStats = json['mainStats'] as List<dynamic>? ?? const [];
@@ -146,6 +167,7 @@ class Character {
     final rawFlags = json['flags'] as List<dynamic>? ?? const [];
     final rawEvents = json['eventStates'] as List<dynamic>? ?? const [];
     final rawChronicle = json['chronicle'] as List<dynamic>? ?? const [];
+    final rawFollowUps = json['pendingFollowUpIds'] as List<dynamic>? ?? const [];
 
     return Character(
       id: json['id'] as String,
@@ -180,6 +202,7 @@ class Character {
       chronicle: rawChronicle
           .map((item) => ChronicleEntry.fromJson(item as Map<String, dynamic>))
           .toList(),
+      pendingFollowUpIds: rawFollowUps.map((item) => item.toString()).toList(),
       runStatus: RunStatus.fromId(
         json['runStatus'] as String? ?? RunStatus.active.id,
       ),
@@ -208,12 +231,31 @@ class Character {
   final Set<String> flags;
   final List<CharacterEventState> eventStates;
   final List<ChronicleEntry> chronicle;
+  final List<String> pendingFollowUpIds;
   final RunStatus runStatus;
   final String? endingId;
   final bool isAcademyTopGraduate;
   final DateTime createdAt;
 
   bool isMainStat(StatType stat) => mainStats.contains(stat);
+
+  bool get isAcademyPrologueFinished =>
+      flags.contains(GameConfig.academyPrologueDoneFlag) ||
+      flags.contains(GameConfig.academyPrologueSkippedFlag);
+
+  /// 현재 나이(연도)에 새로 배정된 이벤트 목록.
+  List<CharacterEventState> get currentYearEvents =>
+      eventStates.where((e) => e.appearedAtAge == age).toList();
+
+  /// 이전 연도에서 보류되어 이월된 미완료 이벤트 목록.
+  List<CharacterEventState> get deferredEvents => eventStates
+      .where((e) => e.appearedAtAge < age && e.status == EventStatus.deferrable)
+      .toList();
+
+  /// 필수 미완료 이벤트가 하나라도 있으면 다음 해로 넘어갈 수 없다.
+  bool get hasUnresolvedRequiredEvents => eventStates.any(
+    (e) => e.status == EventStatus.requiredPending && e.appearedAtAge <= age,
+  );
 
   /// 주력 능력치([mainStats])는 인생 동안 고정이므로 의도적으로 copyWith에서 제외한다.
   Character copyWith({
@@ -232,6 +274,7 @@ class Character {
     Set<String>? flags,
     List<CharacterEventState>? eventStates,
     List<ChronicleEntry>? chronicle,
+    List<String>? pendingFollowUpIds,
     RunStatus? runStatus,
     String? endingId,
     bool clearEndingId = false,
@@ -255,6 +298,7 @@ class Character {
       flags: flags ?? this.flags,
       eventStates: eventStates ?? this.eventStates,
       chronicle: chronicle ?? this.chronicle,
+      pendingFollowUpIds: pendingFollowUpIds ?? this.pendingFollowUpIds,
       runStatus: runStatus ?? this.runStatus,
       endingId: clearEndingId ? null : (endingId ?? this.endingId),
       isAcademyTopGraduate: isAcademyTopGraduate ?? this.isAcademyTopGraduate,
@@ -281,6 +325,7 @@ class Character {
       'flags': flags.toList(),
       'eventStates': eventStates.map((e) => e.toJson()).toList(),
       'chronicle': chronicle.map((c) => c.toJson()).toList(),
+      'pendingFollowUpIds': pendingFollowUpIds,
       'runStatus': runStatus.id,
       'endingId': endingId,
       'isAcademyTopGraduate': isAcademyTopGraduate,

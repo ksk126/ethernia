@@ -26,6 +26,18 @@ class GameConfig {
   static const double mainStatGrowthWeight = 2.0;
   static const double secondaryStatGrowthWeight = 1.0;
 
+  /// 구상안 6.2 연간 신규 이벤트 개수 확률 (제안값: 1개 65%, 2개 25%, 3개 10%).
+  static const int eventCountOneWeight = 65;
+  static const int eventCountTwoWeight = 25;
+  static const int eventCountThreeWeight = 10;
+
+  /// 보류 가능한 이월 이벤트 동시 보유 상한 (구상안 6.3).
+  static const int maxActiveDeferredEvents = 5;
+
+  /// 아카데미 프롤로그 진행 상태 플래그.
+  static const String academyPrologueDoneFlag = 'academy_prologue_done';
+  static const String academyPrologueSkippedFlag = 'academy_prologue_skipped';
+
   /// 저장 데이터 스키마 버전 (구상안 15.5).
   static const int currentSaveVersion = 1;
 }

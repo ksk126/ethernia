@@ -3,24 +3,28 @@ import 'dart:convert';
 import 'package:flutter/services.dart';
 
 import '../../../domain/models/character_class.dart';
+import '../../../domain/models/event_definition.dart';
 import '../../../domain/models/race.dart';
 import '../../../domain/models/trait.dart';
 
 typedef AssetStringLoader = Future<String> Function(String path);
 
-/// MVP 캐릭터 생성용 콘텐츠 묶음.
+/// MVP 콘텐츠 묶음.
 class GameContentBundle {
   GameContentBundle({
     required List<Race> races,
     required List<CharacterClass> classes,
     required List<CharacterTrait> traits,
+    List<EventDefinition> events = const [],
   }) : races = List.unmodifiable(races),
        classes = List.unmodifiable(classes),
-       traits = List.unmodifiable(traits);
+       traits = List.unmodifiable(traits),
+       events = List.unmodifiable(events);
 
   final List<Race> races;
   final List<CharacterClass> classes;
   final List<CharacterTrait> traits;
+  final List<EventDefinition> events;
 
   Race? findRace(String id) {
     for (final race in races) {
@@ -42,6 +46,13 @@ class GameContentBundle {
     }
     return null;
   }
+
+  EventDefinition? findEvent(String id) {
+    for (final event in events) {
+      if (event.eventId == id) return event;
+    }
+    return null;
+  }
 }
 
 /// `content/` 디렉토리의 JSON 데이터를 읽어 도메인 모델로 변환한다.
@@ -52,6 +63,7 @@ class ContentRepository {
   static const String racesPath = 'content/races/races.json';
   static const String classesPath = 'content/classes/classes.json';
   static const String traitsPath = 'content/traits/traits.json';
+  static const String eventsPath = 'content/events/events.json';
 
   final AssetStringLoader _loadString;
   GameContentBundle? _cached;
@@ -67,12 +79,14 @@ class ContentRepository {
       loadRaces(),
       loadClasses(),
       loadTraits(),
+      loadEvents(),
     ]);
 
     final bundle = GameContentBundle(
       races: results[0] as List<Race>,
       classes: results[1] as List<CharacterClass>,
       traits: results[2] as List<CharacterTrait>,
+      events: results[3] as List<EventDefinition>,
     );
     _cached = bundle;
     return bundle;
@@ -91,6 +105,11 @@ class ContentRepository {
   Future<List<CharacterTrait>> loadTraits() async {
     final list = await _loadJsonList(traitsPath);
     return list.map(CharacterTrait.fromJson).toList();
+  }
+
+  Future<List<EventDefinition>> loadEvents() async {
+    final list = await _loadJsonList(eventsPath);
+    return list.map(EventDefinition.fromJson).toList();
   }
 
   Future<List<Map<String, dynamic>>> _loadJsonList(String path) async {

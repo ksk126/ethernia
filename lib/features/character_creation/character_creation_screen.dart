@@ -177,23 +177,19 @@ class _CharacterCreationScreenState extends State<CharacterCreationScreen> {
             '${character.name} (${race.name} · ${characterClass.name})\n'
             '${character.age}세에 왕립 아카데미에 입학했습니다.\n\n'
             '획득 특성: ${trait.name}\n'
-            '저장된 캐릭터는 타이틀 화면의 "이어하기"에서 확인할 수 있습니다.',
+            '이제 왕립 아카데미 입학 프롤로그로 이동합니다.',
           ),
           actions: [
             FilledButton(
               onPressed: () => Navigator.of(context).pop(),
-              child: const Text('타이틀로 이동'),
+              child: const Text('아카데미 입장'),
             ),
           ],
         ),
       );
 
       if (!mounted) return;
-      if (context.canPop()) {
-        context.pop();
-      } else {
-        context.go(AppRouter.titlePath);
-      }
+      context.go(AppRouter.academyPath);
     } catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -217,12 +213,8 @@ class _CharacterCreationScreenState extends State<CharacterCreationScreen> {
     }
   }
 
-  void _handleBack() {
-    if (_currentStep > 0) {
-      setState(() {
-        _currentStep--;
-      });
-    } else if (context.canPop()) {
+  void _exitToTitle() {
+    if (context.canPop()) {
       context.pop();
     } else {
       context.go(AppRouter.titlePath);
@@ -235,9 +227,9 @@ class _CharacterCreationScreenState extends State<CharacterCreationScreen> {
       appBar: AppBar(
         title: const Text('캐릭터 생성'),
         leading: IconButton(
-          icon: const Icon(Icons.arrow_back),
-          tooltip: '이전',
-          onPressed: _handleBack,
+          icon: const Icon(Icons.close),
+          tooltip: '타이틀로 돌아가기',
+          onPressed: _isSaving ? null : _exitToTitle,
         ),
       ),
       body: Container(
@@ -316,12 +308,8 @@ class _CharacterCreationScreenState extends State<CharacterCreationScreen> {
             Padding(
               padding: const EdgeInsets.fromLTRB(20, 12, 20, 16),
               child: Row(
+                mainAxisAlignment: MainAxisAlignment.end,
                 children: [
-                  OutlinedButton(
-                    onPressed: _isSaving ? null : _handleBack,
-                    child: Text(_currentStep == 0 ? '타이틀로' : '이전'),
-                  ),
-                  const Spacer(),
                   FilledButton(
                     onPressed: _canProceed ? _handleNext : null,
                     style: FilledButton.styleFrom(
@@ -381,7 +369,7 @@ class _CharacterCreationScreenState extends State<CharacterCreationScreen> {
       children: [
         const _SectionHeading(
           title: '종족을 선택하세요',
-          subtitle: '종족별 능력치 보정치는 없으며, 고유 사건과 대화 분기에 영향을 줍니다.',
+          subtitle: '고유 사건과 대화 분기에 영향을 줍니다.',
         ),
         const SizedBox(height: 16),
         ...races.map((race) {
@@ -391,7 +379,6 @@ class _CharacterCreationScreenState extends State<CharacterCreationScreen> {
             onTap: () => setState(() => _selectedRace = race),
             title: race.name,
             subtitle: race.description,
-            badge: '능력치 보정 없음',
           );
         }),
       ],

@@ -1,0 +1,690 @@
+[
+  {
+    "event_id": "EVT_ACADEMY_SWORD_001",
+    "title": "아카데미 검술 기초 실습",
+    "description": "왕립 아카데미 연무장에서 동기들과 대련 실습이 열렸다. 정석대로 자세를 익힐지, 과감하게 교관에게 도전을 신청할지 선택해야 한다.",
+    "category": "growth",
+    "year_min": 15,
+    "year_max": 18,
+    "conditions": {
+      "academy_phase": "enrolled"
+    },
+    "weight": 20,
+    "deferrable": false,
+    "choices": [
+      {
+        "choice_id": "steady_drill",
+        "label": "기본기를 성실히 다진다",
+        "description": "안전하게 힘과 체력을 기른다.",
+        "outcomes": {
+          "default": {
+            "outcome_id": "steady_ok",
+            "result_text": "교관의 지도를 충실히 따라 기초 자세가 탄탄해졌다.",
+            "chronicle_text": "연무장에서 검술 기본기를 성실히 익혔다.",
+            "effects": [
+              { "type": "stat_delta", "target": "str", "value": 0.6 },
+              { "type": "stat_delta", "target": "vit", "value": 0.4 }
+            ]
+          }
+        }
+      },
+      {
+        "choice_id": "challenge_instructor",
+        "label": "교관에게 실전 대련을 청한다",
+        "description": "힘(STR) 판정 · 성공 시 큰 성장과 명성",
+        "checks": {
+          "stat": "str",
+          "threshold": 11,
+          "base_success_chance": 0.5,
+          "trait_bonuses": { "sword_talent": 0.2, "hard_worker": 0.1 }
+        },
+        "outcomes": {
+          "success": {
+            "outcome_id": "challenge_win",
+            "result_text": "교관의 연격을 받아내며 유효타를 냈다. 동기들의 탄성이 터졌다.",
+            "chronicle_text": "교관과의 실전 대련에서 두각을 나타냈다.",
+            "effects": [
+              { "type": "stat_delta", "target": "str", "value": 1.2 },
+              { "type": "social_status_delta", "target": "status", "value": 2 },
+              { "type": "flag_set", "target": "noticed_by_sword_master" }
+            ]
+          },
+          "failure": {
+            "outcome_id": "challenge_lose",
+            "result_text": "거세게 몰아치는 목검에 밀려 넘어졌지만, 값진 교훈을 얻었다.",
+            "chronicle_text": "교관에게 도전했다가 고배를 마셨으나 투지를 다졌다.",
+            "effects": [
+              { "type": "stat_delta", "target": "vit", "value": 0.7 }
+            ]
+          }
+        }
+      }
+    ],
+    "chronicle_text": "아카데미 검술 실습에 참가했다."
+  },
+  {
+    "event_id": "EVT_ACADEMY_ARCHIVE_002",
+    "title": "금서고 야간 열람",
+    "description": "대도서관 깊숙한 곳에서 봉인된 고대 마도서의 기척을 느꼈다. 밤을 틈타 몰래 살필지, 사서에게 정식 열람을 요청할지 결정할 수 있다.",
+    "category": "special",
+    "year_min": 15,
+    "year_max": 18,
+    "conditions": {
+      "academy_phase": "enrolled"
+    },
+    "weight": 16,
+    "deferrable": true,
+    "max_defer": 2,
+    "choices": [
+      {
+        "choice_id": "sneak_read",
+        "label": "야간에 몰래 펼쳐본다",
+        "description": "지능(INT) 판정 · 단서를 얻을 기회",
+        "checks": {
+          "stat": "int",
+          "threshold": 11,
+          "base_success_chance": 0.5,
+          "trait_bonuses": { "mana_affinity": 0.2, "curiosity": 0.15 }
+        },
+        "outcomes": {
+          "success": {
+            "outcome_id": "archive_secret",
+            "result_text": "봉인 너머에서 북부 유적을 가리키는 오래된 기록을 필사했다.",
+            "chronicle_text": "금서고에서 북부 유적에 관한 고대 단서를 발견했다.",
+            "effects": [
+              { "type": "stat_delta", "target": "int", "value": 1.0 },
+              { "type": "flag_set", "target": "found_north_ruin_clue" },
+              { "type": "codex_unlock", "target": "history_north_ruin", "meta": "history" }
+            ],
+            "follow_up_event_ids": ["EVT_NORTH_RUIN_010"]
+          },
+          "failure": {
+            "outcome_id": "archive_caught",
+            "result_text": "순찰하던 사서에게 들켜 엄중한 주의를 받았다. 다행히 퇴학은 면했다.",
+            "chronicle_text": "금서고 야간 열람 중 사서에게 적발되어 주의를 받았다.",
+            "effects": [
+              { "type": "social_status_delta", "target": "status", "value": -1 },
+              { "type": "stat_delta", "target": "wis", "value": 0.3 }
+            ]
+          }
+        }
+      },
+      {
+        "choice_id": "ask_librarian",
+        "label": "정식으로 추천서를 구해 열람한다",
+        "description": "안전하게 지식과 신뢰를 얻는다.",
+        "outcomes": {
+          "default": {
+            "outcome_id": "librarian_ok",
+            "result_text": "사서는 성실한 태도를 칭찬하며 기초 연구 자료를 내어주었다.",
+            "chronicle_text": "사서의 허락 아래 정식으로 고대 사료를 열람했다.",
+            "effects": [
+              { "type": "stat_delta", "target": "int", "value": 0.6 },
+              { "type": "relationship_change", "target": "npc_librarian", "value": 2 }
+            ]
+          }
+        }
+      }
+    ],
+    "chronicle_text": "금서고 열람 문제를 마주했다."
+  },
+  {
+    "event_id": "EVT_ACADEMY_FESTIVAL_003",
+    "title": "아카데미 봄 축제",
+    "description": "왕도의 상인들과 귀족들이 모이는 아카데미 봄 축제가 열렸다. 사람들과 교류하거나 아르바이트로 여비를 모을 수 있다.",
+    "category": "daily",
+    "year_min": 15,
+    "year_max": 18,
+    "conditions": {
+      "academy_phase": "enrolled"
+    },
+    "weight": 22,
+    "deferrable": false,
+    "choices": [
+      {
+        "choice_id": "socialize",
+        "label": "귀빈과 동기들에게 인사를 나눈다",
+        "description": "매력과 지위를 다지는 자리",
+        "outcomes": {
+          "default": {
+            "outcome_id": "socialize_ok",
+            "result_text": "활발하게 대화를 나누며 동기 한 명과 가까워졌다.",
+            "chronicle_text": "봄 축제에서 동기 및 귀빈들과 인연을 쌓았다.",
+            "effects": [
+              { "type": "relationship_change", "target": "npc_rival", "value": 2 },
+              { "type": "social_status_delta", "target": "status", "value": 1 },
+              { "type": "flag_set", "target": "met_festival_friend" }
+            ]
+          }
+        }
+      },
+      {
+        "choice_id": "run_booth",
+        "label": "노점을 도와 골드를 모은다",
+        "description": "생활 감각을 살려 자금을 확보",
+        "outcomes": {
+          "default": {
+            "outcome_id": "booth_ok",
+            "result_text": "분주한 하루를 보내며 제법 두툼한 주머니를 챙겼다.",
+            "chronicle_text": "봄 축제 노점을 도우며 여비를 마련했다.",
+            "effects": [
+              { "type": "gold_delta", "target": "gold", "value": 30 },
+              { "type": "stat_delta", "target": "dex", "value": 0.4 }
+            ]
+          }
+        }
+      }
+    ],
+    "chronicle_text": "아카데미 봄 축제를 보냈다."
+  },
+  {
+    "event_id": "EVT_ACADEMY_ENGINEER_004",
+    "title": "태엽 장치 시연 과제",
+    "description": "공학 학부가 고장 난 마도 태엽 시계의 수리를 학생들에게 맡겼다. 정교하게 분해해 고칠지, 새로운 부품을 설계해 볼지 고를 수 있다.",
+    "category": "growth",
+    "year_min": 15,
+    "year_max": 18,
+    "conditions": {
+      "academy_phase": "enrolled",
+      "classes": ["engineer", "mage"]
+    },
+    "weight": 18,
+    "deferrable": true,
+    "max_defer": 1,
+    "choices": [
+      {
+        "choice_id": "precision_repair",
+        "label": "정밀하게 분해해 수리한다",
+        "description": "민첩(DEX) 판정",
+        "checks": {
+          "stat": "dex",
+          "threshold": 10,
+          "base_success_chance": 0.55,
+          "trait_bonuses": { "calm_judgment": 0.15, "genius": 0.1 }
+        },
+        "outcomes": {
+          "success": {
+            "outcome_id": "repair_success",
+            "result_text": "오차 없이 톱니를 맞물려 시계가 맑은 종소리를 울렸다.",
+            "chronicle_text": "마도 태엽 시계를 완벽히 수리해 교수진의 호평을 받았다.",
+            "effects": [
+              { "type": "stat_delta", "target": "dex", "value": 0.9 },
+              { "type": "gold_delta", "target": "gold", "value": 25 },
+              { "type": "item_add", "target": "precision_toolkit" }
+            ]
+          },
+          "failure": {
+            "outcome_id": "repair_fail",
+            "result_text": "태엽이 튕겨 나가며 부품이 흩어졌지만 원리를 더 깊이 이해했다.",
+            "chronicle_text": "태엽 시계 수리에 실패했으나 장치 구조를 배웠다.",
+            "effects": [
+              { "type": "stat_delta", "target": "int", "value": 0.5 }
+            ]
+          }
+        }
+      },
+      {
+        "choice_id": "sketch_blueprint",
+        "label": "수리 대신 설계도만 정리해 제출한다",
+        "outcomes": {
+          "default": {
+            "outcome_id": "blueprint_ok",
+            "result_text": "차분히 기록한 구조도가 다음 실습의 모범 자료로 채택됐다.",
+            "chronicle_text": "태엽 장치의 구조도를 작성해 학부에 제출했다.",
+            "effects": [
+              { "type": "stat_delta", "target": "int", "value": 0.6 }
+            ]
+          }
+        }
+      }
+    ],
+    "chronicle_text": "태엽 장치 시연 과제에 참여했다."
+  },
+  {
+    "event_id": "EVT_ACADEMY_CHAPEL_005",
+    "title": "예배당 야간 치유 봉사",
+    "description": "인근 마을에 열병이 번져 예배당에서 학생 자원자를 모집한다. 체력을 소모하더라도 환자를 돌볼지, 기도문 필사와 약재 정리에 집중할지 선택한다.",
+    "category": "daily",
+    "year_min": 15,
+    "year_max": 18,
+    "conditions": {
+      "academy_phase": "enrolled"
+    },
+    "weight": 15,
+    "deferrable": true,
+    "max_defer": 1,
+    "choices": [
+      {
+        "choice_id": "direct_care",
+        "label": "직접 병상을 돌본다",
+        "description": "정신력(WIS)과 체력(VIT)을 단련한다.",
+        "outcomes": {
+          "default": {
+            "outcome_id": "care_ok",
+            "result_text": "밤샘 간호 끝에 마을 아이의 열이 내렸다. 깊은 보람을 느꼈다.",
+            "chronicle_text": "예배당에서 밤샘 치유 봉사를 마치고 신뢰를 얻었다.",
+            "effects": [
+              { "type": "stat_delta", "target": "wis", "value": 0.9 },
+              { "type": "stat_delta", "target": "vit", "value": 0.3 },
+              { "type": "social_status_delta", "target": "status", "value": 1 }
+            ]
+          }
+        }
+      },
+      {
+        "choice_id": "sort_herbs",
+        "label": "약재를 분류하고 기록한다",
+        "outcomes": {
+          "default": {
+            "outcome_id": "herbs_ok",
+            "result_text": "효능별 분류표를 완성해 다음 진료 시간을 크게 줄였다.",
+            "chronicle_text": "치유에 쓰일 약재를 정리하며 지식을 쌓았다.",
+            "effects": [
+              { "type": "stat_delta", "target": "int", "value": 0.5 },
+              { "type": "stat_delta", "target": "wis", "value": 0.4 }
+            ]
+          }
+        }
+      }
+    ],
+    "chronicle_text": "예배당 치유 봉사에 나섰다."
+  },
+  {
+    "event_id": "EVT_ACADEMY_ELF_HERITAGE_006",
+    "title": "오래된 숲의 서신",
+    "description": "엘프 장로회에서 아카데미로 서신을 보내왔다. 사라져 가는 고대 노래의 악보를 필사해 보관할지, 왕국 학자들과 공유할지 고민하게 된다.",
+    "category": "special",
+    "year_min": 15,
+    "year_max": 25,
+    "conditions": {
+      "races": ["elf"]
+    },
+    "weight": 18,
+    "deferrable": true,
+    "max_defer": 2,
+    "choices": [
+      {
+        "choice_id": "preserve_secret",
+        "label": "동족의 전통대로 비공개 보관한다",
+        "outcomes": {
+          "default": {
+            "outcome_id": "elf_secret_ok",
+            "result_text": "장로회가 깊은 감사를 표하며 고대 정령의 부적을 보냈다.",
+            "chronicle_text": "고대 엘프의 노래를 비밀리에 보존했다.",
+            "effects": [
+              { "type": "stat_delta", "target": "wis", "value": 0.9 },
+              { "type": "item_add", "target": "spirit_charm" }
+            ]
+          }
+        }
+      },
+      {
+        "choice_id": "share_academy",
+        "label": "아카데미 기록관에 공유한다",
+        "outcomes": {
+          "default": {
+            "outcome_id": "elf_share_ok",
+            "result_text": "인간과 엘프 학자 모두에게 찬사를 받으며 학계의 주목을 끌었다.",
+            "chronicle_text": "엘프의 고대 악보를 왕립 기록관과 공유했다.",
+            "effects": [
+              { "type": "stat_delta", "target": "int", "value": 0.8 },
+              { "type": "social_status_delta", "target": "status", "value": 2 }
+            ]
+          }
+        }
+      }
+    ],
+    "chronicle_text": "장로회의 서신을 받아 선택했다."
+  },
+  {
+    "event_id": "EVT_ACADEMY_BEAST_INSTINCT_007",
+    "title": "안개 낀 뒷산의 발자국",
+    "description": "수인의 예민한 후각이 아카데미 뒷산에 낯선 짐승의 흔적을 포착했다. 홀로 추적할지 경비대에 알릴지 결정해야 한다.",
+    "category": "adventure",
+    "year_min": 15,
+    "year_max": 25,
+    "conditions": {
+      "races": ["beastkin"]
+    },
+    "weight": 18,
+    "deferrable": false,
+    "choices": [
+      {
+        "choice_id": "track_alone",
+        "label": "발자국을 따라 직접 확인한다",
+        "description": "민첩(DEX) 판정",
+        "checks": {
+          "stat": "dex",
+          "threshold": 11,
+          "base_success_chance": 0.55,
+          "trait_bonuses": { "lucky": 0.15, "indomitable_vitality": 0.1 }
+        },
+        "outcomes": {
+          "success": {
+            "outcome_id": "track_ok",
+            "result_text": "부상당한 어린 설표를 발견해 구해주었고, 빛나는 이빨 부적을 주웠다.",
+            "chronicle_text": "뒷산의 흔적을 추적해 낯선 짐승을 구하고 유물을 얻었다.",
+            "effects": [
+              { "type": "stat_delta", "target": "dex", "value": 0.9 },
+              { "type": "item_add", "target": "silver_fang_amulet" }
+            ]
+          },
+          "failure": {
+            "outcome_id": "track_fail",
+            "result_text": "짙은 안개 속에서 길을 잃어 겨우 돌아왔으나 야생 감각이 예리해졌다.",
+            "chronicle_text": "안개 속에서 추적에 실패했으나 생존 감각을 길렀다.",
+            "effects": [
+              { "type": "stat_delta", "target": "vit", "value": 0.5 }
+            ]
+          }
+        }
+      },
+      {
+        "choice_id": "report_guard",
+        "label": "경비대에 위치를 보고한다",
+        "outcomes": {
+          "default": {
+            "outcome_id": "guard_ok",
+            "result_text": "침착한 대응 덕분에 큰 사고 없이 상황이 정리되었다.",
+            "chronicle_text": "뒷산의 이상 흔적을 경비대에 보고했다.",
+            "effects": [
+              { "type": "social_status_delta", "target": "status", "value": 1 },
+              { "type": "gold_delta", "target": "gold", "value": 15 }
+            ]
+          }
+        }
+      }
+    ],
+    "chronicle_text": "아카데미 뒷산의 흔적을 조사했다."
+  },
+  {
+    "event_id": "EVT_ACADEMY_FINAL_TEST_008",
+    "title": "아카데미 종합 평가",
+    "description": "학년 말 종합 평가가 다가왔다. 어떤 분야에 집중해 시험에 임할지 결정할 시간이다.",
+    "category": "growth",
+    "year_min": 17,
+    "year_max": 18,
+    "conditions": {
+      "academy_phase": "enrolled"
+    },
+    "weight": 26,
+    "deferrable": false,
+    "choices": [
+      {
+        "choice_id": "combat_exam",
+        "label": "실전 전투 부문에 응시한다",
+        "outcomes": {
+          "default": {
+            "outcome_id": "combat_exam_ok",
+            "result_text": "거친 모의전을 버텨내며 전술 감각과 체력을 증명했다.",
+            "chronicle_text": "종합 평가 실전 전투 부문을 완주했다.",
+            "effects": [
+              { "type": "stat_delta", "target": "str", "value": 0.7 },
+              { "type": "stat_delta", "target": "vit", "value": 0.6 },
+              { "type": "flag_set", "target": "academy_exam_completed" }
+            ]
+          }
+        }
+      },
+      {
+        "choice_id": "theory_exam",
+        "label": "학술·이론 부문에 응시한다",
+        "outcomes": {
+          "default": {
+            "outcome_id": "theory_exam_ok",
+            "result_text": "논리 정연한 답안을 제출해 심사관들의 고개를 끄덕이게 했다.",
+            "chronicle_text": "종합 평가 학술·이론 부문을 우수하게 통과했다.",
+            "effects": [
+              { "type": "stat_delta", "target": "int", "value": 0.7 },
+              { "type": "stat_delta", "target": "wis", "value": 0.6 },
+              { "type": "flag_set", "target": "academy_exam_completed" }
+            ]
+          }
+        }
+      }
+    ],
+    "chronicle_text": "아카데미 종합 평가에 응시했다."
+  },
+  {
+    "event_id": "EVT_GUILD_REQUEST_009",
+    "title": "모험가 길드의 호위 의뢰",
+    "description": "상단이 동부 국경까지 향하는 호위를 구하고 있다. 급한 사정이 아니라면 내년으로 미뤄 준비를 마친 뒤 수락할 수도 있다.",
+    "category": "adventure",
+    "year_min": 16,
+    "year_max": 35,
+    "conditions": {},
+    "weight": 18,
+    "deferrable": true,
+    "max_defer": 2,
+    "choices": [
+      {
+        "choice_id": "accept_escort",
+        "label": "호위 의뢰를 수락한다",
+        "description": "체력(VIT) 판정 · 보수 획득",
+        "checks": {
+          "stat": "vit",
+          "threshold": 11,
+          "base_success_chance": 0.55,
+          "trait_bonuses": { "indomitable_vitality": 0.2, "commoner_wisdom": 0.1 }
+        },
+        "outcomes": {
+          "success": {
+            "outcome_id": "escort_win",
+            "result_text": "험한 산길을 무사히 건너 두둑한 보수와 상단의 신임을 얻었다.",
+            "chronicle_text": "동부 국경 호위 의뢰를 성공적으로 완수했다.",
+            "effects": [
+              { "type": "gold_delta", "target": "gold", "value": 55 },
+              { "type": "stat_delta", "target": "vit", "value": 0.8 },
+              { "type": "social_status_delta", "target": "status", "value": 1 }
+            ]
+          },
+          "failure": {
+            "outcome_id": "escort_partial",
+            "result_text": "야영지 습격으로 일부 짐을 잃었지만 인명 피해 없이 도착했다.",
+            "chronicle_text": "호위 의뢰 중 습격을 겪었으나 끝까지 임무를 마쳤다.",
+            "effects": [
+              { "type": "gold_delta", "target": "gold", "value": 20 },
+              { "type": "stat_delta", "target": "str", "value": 0.4 }
+            ]
+          }
+        }
+      },
+      {
+        "choice_id": "decline_escort",
+        "label": "정중히 거절한다",
+        "outcomes": {
+          "default": {
+            "outcome_id": "escort_declined",
+            "result_text": "당장의 위험은 피했지만 기회 하나가 지나갔다.",
+            "chronicle_text": "모험가 길드의 호위 의뢰를 거절했다.",
+            "effects": []
+          }
+        }
+      }
+    ],
+    "chronicle_text": "상단 호위 의뢰를 받았다."
+  },
+  {
+    "event_id": "EVT_NORTH_RUIN_010",
+    "title": "북부 유적의 봉인문",
+    "description": "금서고의 단서가 가리키는 북부 폐허에 도착했다. 낡은 석문 너머로 오래된 마력이 흐른다.",
+    "category": "adventure",
+    "year_min": 18,
+    "year_max": 45,
+    "conditions": {
+      "required_flags": ["found_north_ruin_clue"]
+    },
+    "weight": 30,
+    "deferrable": true,
+    "max_defer": 2,
+    "choices": [
+      {
+        "choice_id": "decipher_seal",
+        "label": "봉인문을 해독한다",
+        "description": "지능(INT) 판정 · 세계의 단서 해금",
+        "checks": {
+          "stat": "int",
+          "threshold": 12,
+          "base_success_chance": 0.5,
+          "trait_bonuses": { "curiosity": 0.2, "calm_judgment": 0.15 }
+        },
+        "outcomes": {
+          "success": {
+            "outcome_id": "ruin_opened",
+            "result_text": "고대 문명의 문장이 빛나며 잊힌 왕가의 유물이 모습을 드러냈다.",
+            "chronicle_text": "북부 유적의 봉인문을 열어 잊힌 왕가의 흔적을 발견했다.",
+            "effects": [
+              { "type": "item_add", "target": "ancient_seal_fragment" },
+              { "type": "stat_delta", "target": "int", "value": 1.0 },
+              { "type": "flag_set", "target": "north_ruin_explored" },
+              { "type": "codex_unlock", "target": "region_north_ruin", "meta": "region" }
+            ]
+          },
+          "failure": {
+            "outcome_id": "ruin_sealed",
+            "result_text": "봉인이 강하게 반발해 물러났지만 문양의 일부를 스케치하는 데 성공했다.",
+            "chronicle_text": "북부 유적 봉인문 해독에 실패했으나 문양을 기록했다.",
+            "effects": [
+              { "type": "stat_delta", "target": "wis", "value": 0.6 }
+            ]
+          }
+        }
+      },
+      {
+        "choice_id": "leave_ruin",
+        "label": "위험을 감수하지 않고 돌아간다",
+        "outcomes": {
+          "default": {
+            "outcome_id": "ruin_left",
+            "result_text": "언젠가 다시 찾아오기로 마음먹고 폐허를 등졌다.",
+            "chronicle_text": "북부 유적 앞에서 발걸음을 돌렸다.",
+            "effects": []
+          }
+        }
+      }
+    ],
+    "chronicle_text": "북부 유적의 봉인문을 마주했다."
+  },
+  {
+    "event_id": "EVT_OLD_FRIEND_REUNION_011",
+    "title": "옛 동기와의 재회",
+    "description": "왕도의 작은 주점에서 아카데미 시절 함께 어울렸던 동기와 우연히 재회했다. 서로의 근황을 나누며 새로운 제안을 받는다.",
+    "category": "daily",
+    "year_min": 19,
+    "year_max": 45,
+    "conditions": {
+      "academy_phase": "graduated"
+    },
+    "weight": 20,
+    "deferrable": false,
+    "repeatable": true,
+    "choices": [
+      {
+        "choice_id": "share_drinks",
+        "label": "밤새 이야기를 나눈다",
+        "outcomes": {
+          "default": {
+            "outcome_id": "reunion_warm",
+            "result_text": "오랜만의 대화에 마음이 가벼워졌고, 동기가 여행 정보를 공유해 주었다.",
+            "chronicle_text": "옛 동기와의 재회로 소중한 우정을 다시 확인했다.",
+            "effects": [
+              { "type": "relationship_change", "target": "npc_rival", "value": 2 },
+              { "type": "stat_delta", "target": "wis", "value": 0.5 }
+            ]
+          }
+        }
+      },
+      {
+        "choice_id": "invest_together",
+        "label": "함께 소규모 거래에 투자한다",
+        "outcomes": {
+          "default": {
+            "outcome_id": "reunion_trade",
+            "result_text": "동기의 안목이 적중해 짭짤한 수익을 나눠 가졌다.",
+            "chronicle_text": "옛 동기와 함께 거래에 참여해 수익을 올렸다.",
+            "effects": [
+              { "type": "gold_delta", "target": "gold", "value": 45 },
+              { "type": "social_status_delta", "target": "status", "value": 1 }
+            ]
+          }
+        }
+      }
+    ],
+    "chronicle_text": "아카데미 시절 동기와 재회했다."
+  },
+  {
+    "event_id": "EVT_CRISIS_BANDIT_012",
+    "title": "밤길의 습격",
+    "description": "어두운 골목을 지나던 중 낯선 무리가 길을 가로막았다. 즉시 맞서거나, 재빠르게 몸을 피해 빠져나가야 한다.",
+    "category": "crisis",
+    "year_min": 18,
+    "year_max": 55,
+    "conditions": {},
+    "weight": 12,
+    "deferrable": false,
+    "repeatable": true,
+    "choices": [
+      {
+        "choice_id": "stand_ground",
+        "label": "정면으로 맞선다",
+        "description": "힘(STR) 판정 · 실패 시 금전 손실",
+        "checks": {
+          "stat": "str",
+          "threshold": 11,
+          "base_success_chance": 0.5,
+          "trait_bonuses": { "sword_talent": 0.2, "iron_will": 0.15 }
+        },
+        "outcomes": {
+          "success": {
+            "outcome_id": "bandit_repelled",
+            "result_text": "기세에 눌린 습격자들이 골목 너머로 도망쳤다.",
+            "chronicle_text": "밤길의 습격을 정면으로 물리쳤다.",
+            "effects": [
+              { "type": "stat_delta", "target": "str", "value": 0.7 },
+              { "type": "social_status_delta", "target": "status", "value": 1 }
+            ]
+          },
+          "failure": {
+            "outcome_id": "bandit_robbed",
+            "result_text": "기습에 밀려 주머니의 일부를 빼앗겼지만 크게 다치지는 않았다.",
+            "chronicle_text": "밤길의 습격으로 금화를 잃었으나 무사히 벗어났다.",
+            "effects": [
+              { "type": "gold_delta", "target": "gold", "value": -20 },
+              { "type": "stat_delta", "target": "vit", "value": 0.3 }
+            ]
+          }
+        }
+      },
+      {
+        "choice_id": "evade_quietly",
+        "label": "틈을 노려 몸을 뺀다",
+        "description": "민첩(DEX) 판정",
+        "checks": {
+          "stat": "dex",
+          "threshold": 10,
+          "base_success_chance": 0.55,
+          "trait_bonuses": { "calm_judgment": 0.15, "lucky": 0.1 }
+        },
+        "outcomes": {
+          "success": {
+            "outcome_id": "evade_ok",
+            "result_text": "어둠 속 지붕을 타고 흔적 없이 현장을 빠져나갔다.",
+            "chronicle_text": "민첩하게 몸을 피해 밤길의 위기를 넘겼다.",
+            "effects": [
+              { "type": "stat_delta", "target": "dex", "value": 0.7 }
+            ]
+          },
+          "failure": {
+            "outcome_id": "evade_fail",
+            "result_text": "막다른 골목에 몰려 소동을 치른 끝에 겨우 달아났다.",
+            "chronicle_text": "밤길의 습격을 피하다가 소지품 일부를 잃었다.",
+            "effects": [
+              { "type": "gold_delta", "target": "gold", "value": -15 }
+            ]
+          }
+        }
+      }
+    ],
+    "chronicle_text": "밤길에서 습격을 당했다."
+  }
+]

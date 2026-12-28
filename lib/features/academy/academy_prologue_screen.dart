@@ -1,0 +1,404 @@
+import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
+
+import '../../app/router.dart';
+import '../../data/repositories/local/content_repository.dart';
+import '../../data/repositories/local/local_save_repository.dart';
+import '../../domain/config/game_config.dart';
+import '../../domain/models/character.dart';
+import '../../domain/services/yearly_progression_service.dart';
+
+/// 왕립 아카데미 입학 프롤로그 화면 (구상안 5장, #35).
+///
+/// 아카데미는 연간 이벤트 루프(15세~graduationAge)에 포함되며,
+/// 튜토리얼/오리엔테이션은 직접 진행하거나 즉시 스킵할 수 있다.
+class AcademyPrologueScreen extends StatefulWidget {
+  const AcademyPrologueScreen({
+    super.key,
+    this.saveRepository,
+    this.contentRepository,
+    this.progressionService,
+  });
+
+  final SaveRepository? saveRepository;
+  final ContentRepository? contentRepository;
+  final YearlyProgressionService? progressionService;
+
+  @override
+  State<AcademyPrologueScreen> createState() => _AcademyPrologueScreenState();
+}
+
+class _AcademyPrologueScreenState extends State<AcademyPrologueScreen> {
+  static const List<_OrientationOption> _options = [
+    _OrientationOption(
+      id: 'training_yard',
+      title: '연무장 둘러보기',
+      description: '검을 맞대는 생도들의 기합이 울려 퍼진다. 전선과 규율을 먼저 익힌다.',
+      flag: 'academy_tour_yard',
+      chronicleText: '입학 첫날 연무장을 둘러보며 기합과 규율을 몸으로 느꼈다.',
+    ),
+    _OrientationOption(
+      id: 'library',
+      title: '대도서관 둘러보기',
+      description: '천장까지 닿는 서가 사이로 고대의 마도서와 왕국 연대기가 놓여 있다.',
+      flag: 'academy_tour_library',
+      chronicleText: '입학 첫날 대도서관을 거닐며 방대한 기록에 매료되었다.',
+    ),
+    _OrientationOption(
+      id: 'workshop',
+      title: '공학 공방 둘러보기',
+      description: '태엽과 증기, 마도 회로가 맞물려 돌아가는 소리가 호기심을 자극한다.',
+      flag: 'academy_tour_workshop',
+      chronicleText: '입학 첫날 공방의 정교한 장치들을 살피며 영감을 얻었다.',
+    ),
+    _OrientationOption(
+      id: 'chapel',
+      title: '예배당 들르기',
+      description: '고요한 종소리 아래에서 마음을 가다듬고 다가올 세월을 기도한다.',
+      flag: 'academy_tour_chapel',
+      chronicleText: '입학 첫날 조용한 예배당에서 앞으로의 여정을 다짐했다.',
+    ),
+  ];
+
+  late final SaveRepository _saveRepository;
+  late final ContentRepository _contentRepository;
+  late final YearlyProgressionService _progressionService;
+
+  Character? _character;
+  GameContentBundle? _content;
+  String? _error;
+  String? _selectedOptionId;
+  bool _isSubmitting = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _saveRepository = widget.saveRepository ?? LocalSaveRepository();
+    _contentRepository = widget.contentRepository ?? ContentRepository();
+    _progressionService =
+        widget.progressionService ?? YearlyProgressionService();
+    _load();
+  }
+
+  Future<void> _load() async {
+    try {
+      final results = await Future.wait([
+        _saveRepository.loadCurrentCharacter(),
+        _contentRepository.loadInitialContent(),
+      ]);
+      final character = results[0] as Character?;
+      final content = results[1] as GameContentBundle;
+
+      if (!mounted) return;
+      if (character == null) {
+        context.go(AppRouter.titlePath);
+        return;
+      }
+      if (character.isAcademyPrologueFinished) {
+        context.go(AppRouter.yearlyProgressPath);
+        return;
+      }
+      setState(() {
+        _character = character;
+        _content = content;
+      });
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _error = '아카데미 정보를 불러오지 못했습니다: $error';
+      });
+    }
+  }
+
+  Future<void> _finishPrologue({required bool skipped}) async {
+    final character = _character;
+    final content = _content;
+    if (character == null || content == null || _isSubmitting) return;
+
+    _OrientationOption? chosen;
+    if (!skipped && _selectedOptionId != null) {
+      chosen = _options.firstWhere((o) => o.id == _selectedOptionId);
+    }
+
+    setState(() {
+      _isSubmitting = true;
+    });
+
+    try {
+      final updated = _progressionService.completeAcademyPrologue(
+        character: character,
+        eventPool: content.events,
+        skipped: skipped,
+        orientationChronicleText: chosen?.chronicleText,
+        bonusFlag: chosen?.flag,
+      );
+      await _saveRepository.saveCurrentCharacter(updated);
+
+      if (skipped) {
+        final account = await _saveRepository.loadAccountProgress();
+        await _saveRepository.saveAccountProgress(
+          account.copyWith(
+            settings: account.settings.copyWith(skipAcademyTutorial: true),
+          ),
+        );
+      }
+
+      if (!mounted) return;
+      context.go(AppRouter.yearlyProgressPath);
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _isSubmitting = false;
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('진행 중 오류가 발생했습니다: $error')),
+      );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('왕립 아카데미 입학'),
+        automaticallyImplyLeading: false,
+        actions: [
+          if (_character != null && _content != null)
+            TextButton(
+              onPressed: _isSubmitting
+                  ? null
+                  : () => _finishPrologue(skipped: true),
+              child: const Text(
+                '스킵',
+                style: TextStyle(color: Color(0xFFB99B61)),
+              ),
+            ),
+        ],
+      ),
+      body: Container(
+        decoration: const BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [
+              Color(0xFF1F2235),
+              Color(0xFF10121B),
+              Color(0xFF0A0C12),
+            ],
+          ),
+        ),
+        child: SafeArea(child: _buildBody()),
+      ),
+    );
+  }
+
+  Widget _buildBody() {
+    if (_error != null) {
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Text(
+            _error!,
+            textAlign: TextAlign.center,
+            style: const TextStyle(color: Colors.redAccent),
+          ),
+        ),
+      );
+    }
+
+    final character = _character;
+    final content = _content;
+    if (character == null || content == null) {
+      return const Center(child: CircularProgressIndicator());
+    }
+
+    final raceName = content.findRace(character.raceId)?.name ?? character.raceId;
+    final className =
+        content.findClass(character.classId)?.name ?? character.classId;
+
+    return Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 720),
+        child: Column(
+          children: [
+            Expanded(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.all(20),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.all(16),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFF171A27),
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: const Color(0xFF6B5D41)),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            '${character.age}세 · $raceName $className ${character.name}',
+                            style: const TextStyle(
+                              fontSize: 13,
+                              color: Color(0xFFB99B61),
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+                          const Text(
+                            '왕립 종합 아카데미에 오신 것을 환영합니다',
+                            style: TextStyle(
+                              fontSize: 20,
+                              fontWeight: FontWeight.bold,
+                              color: Color(0xFFE8DCC3),
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+                          const Text(
+                            '매년 1~3개의 사건이 찾아옵니다. '
+                            '필수 사건을 모두 해결하면 다음 해로 넘어갈 수 있고, '
+                            '보류 가능한 사건은 기한 안에 처리할 수 있도록 내년으로 이월됩니다. '
+                            '아카데미 시절(${GameConfig.startingAge}~${GameConfig.academyEndAge}세)의 '
+                            '선택은 이후의 인연과 연대기에 남습니다.',
+                            style: TextStyle(
+                              fontSize: 14,
+                              color: Color(0xFFD4C9B5),
+                              height: 1.5,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 20),
+                    const Text(
+                      '입학 첫날, 어디부터 둘러보시겠습니까?',
+                      style: TextStyle(
+                        fontSize: 17,
+                        fontWeight: FontWeight.bold,
+                        color: Color(0xFFE8DCC3),
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    ..._options.map((option) {
+                      final isSelected = _selectedOptionId == option.id;
+                      return Padding(
+                        padding: const EdgeInsets.only(bottom: 10),
+                        child: Material(
+                          color: isSelected
+                              ? const Color(0xFF26231C)
+                              : const Color(0xFF171A27),
+                          borderRadius: BorderRadius.circular(12),
+                          child: InkWell(
+                            borderRadius: BorderRadius.circular(12),
+                            onTap: _isSubmitting
+                                ? null
+                                : () => setState(
+                                    () => _selectedOptionId = option.id,
+                                  ),
+                            child: Container(
+                              width: double.infinity,
+                              padding: const EdgeInsets.all(14),
+                              decoration: BoxDecoration(
+                                borderRadius: BorderRadius.circular(12),
+                                border: Border.all(
+                                  color: isSelected
+                                      ? const Color(0xFFB99B61)
+                                      : Colors.white12,
+                                  width: isSelected ? 1.5 : 1,
+                                ),
+                              ),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Row(
+                                    children: [
+                                      Expanded(
+                                        child: Text(
+                                          option.title,
+                                          style: const TextStyle(
+                                            fontSize: 15,
+                                            fontWeight: FontWeight.bold,
+                                            color: Color(0xFFE8DCC3),
+                                          ),
+                                        ),
+                                      ),
+                                      if (isSelected)
+                                        const Icon(
+                                          Icons.check_circle,
+                                          size: 20,
+                                          color: Color(0xFFB99B61),
+                                        ),
+                                    ],
+                                  ),
+                                  const SizedBox(height: 4),
+                                  Text(
+                                    option.description,
+                                    style: const TextStyle(
+                                      fontSize: 13,
+                                      color: Color(0xFFB9B2A5),
+                                      height: 1.4,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
+                      );
+                    }),
+                  ],
+                ),
+              ),
+            ),
+            const Divider(height: 1, color: Colors.white12),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 12, 20, 16),
+              child: Row(
+                children: [
+                  OutlinedButton(
+                    onPressed: _isSubmitting
+                        ? null
+                        : () => _finishPrologue(skipped: true),
+                    child: const Text('프롤로그 스킵'),
+                  ),
+                  const Spacer(),
+                  FilledButton(
+                    onPressed: (_selectedOptionId != null && !_isSubmitting)
+                        ? () => _finishPrologue(skipped: false)
+                        : null,
+                    style: FilledButton.styleFrom(
+                      backgroundColor: const Color(0xFFB99B61),
+                      foregroundColor: const Color(0xFF10121B),
+                    ),
+                    child: Text(
+                      _isSubmitting ? '입학 처리 중...' : '연간 진행 시작',
+                      style: const TextStyle(fontWeight: FontWeight.bold),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _OrientationOption {
+  const _OrientationOption({
+    required this.id,
+    required this.title,
+    required this.description,
+    required this.flag,
+    required this.chronicleText,
+  });
+
+  final String id;
+  final String title;
+  final String description;
+  final String flag;
+  final String chronicleText;
+}

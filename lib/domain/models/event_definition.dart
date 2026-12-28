@@ -1,0 +1,275 @@
+import 'character.dart';
+import 'stats.dart';
+
+/// 이벤트 카테고리 (구상안 6.4).
+enum EventCategory {
+  daily('daily', '일상'),
+  growth('growth', '성장'),
+  adventure('adventure', '모험'),
+  special('special', '특수'),
+  crisis('crisis', '위기'),
+  aging('aging', '노화');
+
+  const EventCategory(this.id, this.label);
+
+  final String id;
+  final String label;
+
+  static EventCategory fromId(String id) {
+    return EventCategory.values.firstWhere(
+      (category) => category.id == id,
+      orElse: () => EventCategory.daily,
+    );
+  }
+}
+
+/// 이벤트 발생 조건 (구상안 6.5).
+class EventConditions {
+  EventConditions({
+    List<String> races = const [],
+    List<String> classes = const [],
+    List<String> traits = const [],
+    Map<StatType, double> minStats = const {},
+    List<String> requiredFlags = const [],
+    List<String> excludedFlags = const [],
+    this.academyPhase,
+  }) : races = List.unmodifiable(races),
+       classes = List.unmodifiable(classes),
+       traits = List.unmodifiable(traits),
+       minStats = Map.unmodifiable(minStats),
+       requiredFlags = List.unmodifiable(requiredFlags),
+       excludedFlags = List.unmodifiable(excludedFlags);
+
+  factory EventConditions.fromJson(Map<String, dynamic>? json) {
+    if (json == null) return EventConditions();
+    final rawMinStats = json['min_stats'] as Map<String, dynamic>? ?? const {};
+    return EventConditions(
+      races: _stringList(json['races']),
+      classes: _stringList(json['classes']),
+      traits: _stringList(json['traits']),
+      minStats: rawMinStats.map(
+        (key, value) => MapEntry(StatType.fromId(key), (value as num).toDouble()),
+      ),
+      requiredFlags: _stringList(json['required_flags']),
+      excludedFlags: _stringList(json['excluded_flags']),
+      academyPhase: json['academy_phase'] == null
+          ? null
+          : AcademyPhase.fromId(json['academy_phase'] as String),
+    );
+  }
+
+  final List<String> races;
+  final List<String> classes;
+  final List<String> traits;
+  final Map<StatType, double> minStats;
+  final List<String> requiredFlags;
+  final List<String> excludedFlags;
+  final AcademyPhase? academyPhase;
+}
+
+/// 선택지 판정 조건 (구상안 6.5).
+class EventCheck {
+  EventCheck({
+    required this.stat,
+    required this.threshold,
+    Map<String, double> traitBonuses = const {},
+    this.baseSuccessChance = 0.5,
+  }) : traitBonuses = Map.unmodifiable(traitBonuses);
+
+  factory EventCheck.fromJson(Map<String, dynamic> json) {
+    final rawBonuses =
+        json['trait_bonuses'] as Map<String, dynamic>? ?? const {};
+    return EventCheck(
+      stat: StatType.fromId(json['stat'] as String),
+      threshold: (json['threshold'] as num).toDouble(),
+      traitBonuses: rawBonuses.map(
+        (key, value) => MapEntry(key, (value as num).toDouble()),
+      ),
+      baseSuccessChance:
+          (json['base_success_chance'] as num?)?.toDouble() ?? 0.5,
+    );
+  }
+
+  final StatType stat;
+  final double threshold;
+  final Map<String, double> traitBonuses;
+  final double baseSuccessChance;
+}
+
+/// 명시적 이벤트 효과 타입 (구상안 15.5).
+enum EventEffectType {
+  statDelta('stat_delta'),
+  goldDelta('gold_delta'),
+  socialStatusDelta('social_status_delta'),
+  itemAdd('item_add'),
+  relationshipChange('relationship_change'),
+  flagSet('flag_set'),
+  codexUnlock('codex_unlock');
+
+  const EventEffectType(this.id);
+
+  final String id;
+
+  static EventEffectType fromId(String id) {
+    return EventEffectType.values.firstWhere(
+      (type) => type.id == id,
+      orElse: () => throw ArgumentError.value(id, 'id', 'Unknown effect type'),
+    );
+  }
+}
+
+/// 이벤트 결과로 적용되는 단일 효과.
+class EventEffect {
+  const EventEffect({
+    required this.type,
+    required this.target,
+    this.value = 0,
+    this.meta,
+  });
+
+  factory EventEffect.fromJson(Map<String, dynamic> json) {
+    return EventEffect(
+      type: EventEffectType.fromId(json['type'] as String),
+      target: json['target'] as String,
+      value: (json['value'] as num?)?.toDouble() ?? 0,
+      meta: json['meta'] as String?,
+    );
+  }
+
+  final EventEffectType type;
+  final String target;
+  final double value;
+  final String? meta;
+}
+
+/// 선택지 판정 결과 정의.
+class EventOutcome {
+  EventOutcome({
+    required this.outcomeId,
+    required this.resultText,
+    this.chronicleText,
+    List<EventEffect> effects = const [],
+    List<String> followUpEventIds = const [],
+  }) : effects = List.unmodifiable(effects),
+       followUpEventIds = List.unmodifiable(followUpEventIds);
+
+  factory EventOutcome.fromJson(Map<String, dynamic> json) {
+    final rawEffects = json['effects'] as List<dynamic>? ?? const [];
+    return EventOutcome(
+      outcomeId: json['outcome_id'] as String,
+      resultText: json['result_text'] as String,
+      chronicleText: json['chronicle_text'] as String?,
+      effects: rawEffects
+          .map((item) => EventEffect.fromJson(Map<String, dynamic>.from(item as Map)))
+          .toList(),
+      followUpEventIds: _stringList(json['follow_up_event_ids']),
+    );
+  }
+
+  final String outcomeId;
+  final String resultText;
+  final String? chronicleText;
+  final List<EventEffect> effects;
+  final List<String> followUpEventIds;
+}
+
+/// 이벤트 선택지 정의.
+class EventChoice {
+  const EventChoice({
+    required this.choiceId,
+    required this.label,
+    this.description,
+    this.check,
+    required this.successOutcome,
+    this.failureOutcome,
+  });
+
+  factory EventChoice.fromJson(Map<String, dynamic> json) {
+    final rawCheck = json['checks'] as Map<String, dynamic>?;
+    final rawOutcomes = json['outcomes'] as Map<String, dynamic>;
+    final successJson = Map<String, dynamic>.from(
+      (rawOutcomes['success'] ?? rawOutcomes['default']) as Map,
+    );
+    final rawFailure = rawOutcomes['failure'];
+    return EventChoice(
+      choiceId: json['choice_id'] as String,
+      label: json['label'] as String,
+      description: json['description'] as String?,
+      check: rawCheck == null ? null : EventCheck.fromJson(rawCheck),
+      successOutcome: EventOutcome.fromJson(successJson),
+      failureOutcome: rawFailure == null
+          ? null
+          : EventOutcome.fromJson(Map<String, dynamic>.from(rawFailure as Map)),
+    );
+  }
+
+  final String choiceId;
+  final String label;
+  final String? description;
+  final EventCheck? check;
+  final EventOutcome successOutcome;
+  final EventOutcome? failureOutcome;
+}
+
+/// 구상안 6.5 공통 구조를 따르는 이벤트 정의 모델.
+class EventDefinition {
+  EventDefinition({
+    required this.eventId,
+    required this.title,
+    required this.description,
+    required this.category,
+    required this.yearMin,
+    required this.yearMax,
+    required this.conditions,
+    required this.weight,
+    required this.deferrable,
+    this.maxDefer,
+    required List<EventChoice> choices,
+    required this.chronicleText,
+    this.repeatable = false,
+  }) : choices = List.unmodifiable(choices);
+
+  factory EventDefinition.fromJson(Map<String, dynamic> json) {
+    final rawChoices = json['choices'] as List<dynamic>? ?? const [];
+    return EventDefinition(
+      eventId: json['event_id'] as String,
+      title: json['title'] as String,
+      description: json['description'] as String,
+      category: EventCategory.fromId(json['category'] as String),
+      yearMin: json['year_min'] as int? ?? 15,
+      yearMax: json['year_max'] as int? ?? 120,
+      conditions: EventConditions.fromJson(
+        json['conditions'] == null
+            ? null
+            : Map<String, dynamic>.from(json['conditions'] as Map),
+      ),
+      weight: (json['weight'] as num?)?.toInt() ?? 10,
+      deferrable: json['deferrable'] as bool? ?? false,
+      maxDefer: json['max_defer'] as int?,
+      choices: rawChoices
+          .map((item) => EventChoice.fromJson(Map<String, dynamic>.from(item as Map)))
+          .toList(),
+      chronicleText: json['chronicle_text'] as String? ?? json['title'] as String,
+      repeatable: json['repeatable'] as bool? ?? false,
+    );
+  }
+
+  final String eventId;
+  final String title;
+  final String description;
+  final EventCategory category;
+  final int yearMin;
+  final int yearMax;
+  final EventConditions conditions;
+  final int weight;
+  final bool deferrable;
+  final int? maxDefer;
+  final List<EventChoice> choices;
+  final String chronicleText;
+  final bool repeatable;
+}
+
+List<String> _stringList(Object? raw) {
+  if (raw is! List) return const [];
+  return raw.map((item) => item.toString()).toList();
+}
