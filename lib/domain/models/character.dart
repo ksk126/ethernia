@@ -1,0 +1,302 @@
+import '../config/game_config.dart';
+import 'chronicle_entry.dart';
+import 'stats.dart';
+
+/// 연간 이벤트 진행 상태 (구상안 6.3).
+enum EventStatus {
+  requiredPending('required_pending'),
+  deferrable('deferrable'),
+  completed('completed'),
+  expired('expired');
+
+  const EventStatus(this.id);
+
+  final String id;
+
+  static EventStatus fromId(String id) {
+    return EventStatus.values.firstWhere(
+      (status) => status.id == id,
+      orElse: () => EventStatus.requiredPending,
+    );
+  }
+}
+
+/// 캐릭터에 할당된 개별 이벤트의 런타임 상태 (구상안 15.4).
+class CharacterEventState {
+  const CharacterEventState({
+    required this.eventId,
+    required this.status,
+    required this.appearedAtAge,
+    this.deferCount = 0,
+    this.deadline,
+    this.result,
+  });
+
+  factory CharacterEventState.fromJson(Map<String, dynamic> json) {
+    return CharacterEventState(
+      eventId: json['eventId'] as String,
+      status: EventStatus.fromId(json['status'] as String),
+      appearedAtAge: json['appearedAtAge'] as int,
+      deferCount: json['deferCount'] as int? ?? 0,
+      deadline: json['deadline'] as int?,
+      result: json['result'] as String?,
+    );
+  }
+
+  final String eventId;
+  final EventStatus status;
+  final int appearedAtAge;
+  final int deferCount;
+  final int? deadline;
+  final String? result;
+
+  Map<String, dynamic> toJson() {
+    return {
+      'eventId': eventId,
+      'status': status.id,
+      'appearedAtAge': appearedAtAge,
+      'deferCount': deferCount,
+      'deadline': deadline,
+      'result': result,
+    };
+  }
+}
+
+/// 현재 인생(런)의 상태.
+enum RunStatus {
+  active('active'),
+  ended('ended'),
+  died('died'),
+  retired('retired');
+
+  const RunStatus(this.id);
+
+  final String id;
+
+  static RunStatus fromId(String id) {
+    return RunStatus.values.firstWhere(
+      (status) => status.id == id,
+      orElse: () => RunStatus.active,
+    );
+  }
+}
+
+/// 왕립 아카데미 소속 상태 (아카데미는 연간 이벤트 루프에 포함된다).
+enum AcademyPhase {
+  enrolled('enrolled', '재학 중'),
+  graduated('graduated', '졸업');
+
+  const AcademyPhase(this.id, this.label);
+
+  final String id;
+  final String label;
+
+  static AcademyPhase fromId(String id) {
+    return AcademyPhase.values.firstWhere(
+      (phase) => phase.id == id,
+      orElse: () => AcademyPhase.enrolled,
+    );
+  }
+}
+
+/// 캐릭터 개인 데이터 모델 (구상안 3.2, 15.4).
+///
+/// 계정 메타 데이터(`AccountProgress`)와 엄격히 분리해 저장한다.
+/// [mainStats]는 캐릭터 생성 시 정확히 2개로 고정되며 [copyWith]로도 변경할 수 없다.
+class Character {
+  Character({
+    required this.id,
+    required this.name,
+    required this.raceId,
+    required this.classId,
+    required this.age,
+    required this.stats,
+    required List<StatType> mainStats,
+    required List<String> traitIds,
+    required this.createdAt,
+    this.academyPhase = AcademyPhase.enrolled,
+    this.gold = 0,
+    this.socialStatus = 0,
+    List<String> inventory = const [],
+    Map<String, String> equipment = const {},
+    Map<String, int> relationships = const {},
+    Set<String> flags = const {},
+    List<CharacterEventState> eventStates = const [],
+    List<ChronicleEntry> chronicle = const [],
+    this.runStatus = RunStatus.active,
+    this.endingId,
+    this.isAcademyTopGraduate = false,
+  }) : mainStats = _validateMainStats(mainStats),
+       traitIds = List.unmodifiable(traitIds),
+       inventory = List.unmodifiable(inventory),
+       equipment = Map.unmodifiable(equipment),
+       relationships = Map.unmodifiable(relationships),
+       flags = Set.unmodifiable(flags),
+       eventStates = List.unmodifiable(eventStates),
+       chronicle = List.unmodifiable(chronicle);
+
+  factory Character.fromJson(Map<String, dynamic> json) {
+    final rawMainStats = json['mainStats'] as List<dynamic>? ?? const [];
+    final rawTraits = json['traitIds'] as List<dynamic>? ?? const [];
+    final rawInventory = json['inventory'] as List<dynamic>? ?? const [];
+    final rawEquipment =
+        json['equipment'] as Map<String, dynamic>? ?? const {};
+    final rawRelationships =
+        json['relationships'] as Map<String, dynamic>? ?? const {};
+    final rawFlags = json['flags'] as List<dynamic>? ?? const [];
+    final rawEvents = json['eventStates'] as List<dynamic>? ?? const [];
+    final rawChronicle = json['chronicle'] as List<dynamic>? ?? const [];
+
+    return Character(
+      id: json['id'] as String,
+      name: json['name'] as String,
+      raceId: json['raceId'] as String,
+      classId: json['classId'] as String,
+      age: json['age'] as int,
+      academyPhase: AcademyPhase.fromId(
+        json['academyPhase'] as String? ?? AcademyPhase.enrolled.id,
+      ),
+      stats: Stats.fromJson(json['stats'] as Map<String, dynamic>),
+      mainStats: rawMainStats
+          .map((item) => StatType.fromId(item.toString()))
+          .toList(),
+      traitIds: rawTraits.map((item) => item.toString()).toList(),
+      gold: json['gold'] as int? ?? 0,
+      socialStatus: json['socialStatus'] as int? ?? 0,
+      inventory: rawInventory.map((item) => item.toString()).toList(),
+      equipment: rawEquipment.map(
+        (key, value) => MapEntry(key, value.toString()),
+      ),
+      relationships: rawRelationships.map(
+        (key, value) => MapEntry(key, (value as num).toInt()),
+      ),
+      flags: rawFlags.map((item) => item.toString()).toSet(),
+      eventStates: rawEvents
+          .map(
+            (item) =>
+                CharacterEventState.fromJson(item as Map<String, dynamic>),
+          )
+          .toList(),
+      chronicle: rawChronicle
+          .map((item) => ChronicleEntry.fromJson(item as Map<String, dynamic>))
+          .toList(),
+      runStatus: RunStatus.fromId(
+        json['runStatus'] as String? ?? RunStatus.active.id,
+      ),
+      endingId: json['endingId'] as String?,
+      isAcademyTopGraduate: json['isAcademyTopGraduate'] as bool? ?? false,
+      createdAt: DateTime.parse(json['createdAt'] as String),
+    );
+  }
+
+  final String id;
+  final String name;
+  final String raceId;
+  final String classId;
+  final int age;
+  final AcademyPhase academyPhase;
+  final Stats stats;
+
+  /// 해당 인생 동안 변경할 수 없는 주력 능력치 2개.
+  final List<StatType> mainStats;
+  final List<String> traitIds;
+  final int gold;
+  final int socialStatus;
+  final List<String> inventory;
+  final Map<String, String> equipment;
+  final Map<String, int> relationships;
+  final Set<String> flags;
+  final List<CharacterEventState> eventStates;
+  final List<ChronicleEntry> chronicle;
+  final RunStatus runStatus;
+  final String? endingId;
+  final bool isAcademyTopGraduate;
+  final DateTime createdAt;
+
+  bool isMainStat(StatType stat) => mainStats.contains(stat);
+
+  /// 주력 능력치([mainStats])는 인생 동안 고정이므로 의도적으로 copyWith에서 제외한다.
+  Character copyWith({
+    String? name,
+    String? raceId,
+    String? classId,
+    int? age,
+    AcademyPhase? academyPhase,
+    Stats? stats,
+    List<String>? traitIds,
+    int? gold,
+    int? socialStatus,
+    List<String>? inventory,
+    Map<String, String>? equipment,
+    Map<String, int>? relationships,
+    Set<String>? flags,
+    List<CharacterEventState>? eventStates,
+    List<ChronicleEntry>? chronicle,
+    RunStatus? runStatus,
+    String? endingId,
+    bool clearEndingId = false,
+    bool? isAcademyTopGraduate,
+  }) {
+    return Character(
+      id: id,
+      name: name ?? this.name,
+      raceId: raceId ?? this.raceId,
+      classId: classId ?? this.classId,
+      age: age ?? this.age,
+      academyPhase: academyPhase ?? this.academyPhase,
+      stats: stats ?? this.stats,
+      mainStats: mainStats,
+      traitIds: traitIds ?? this.traitIds,
+      gold: gold ?? this.gold,
+      socialStatus: socialStatus ?? this.socialStatus,
+      inventory: inventory ?? this.inventory,
+      equipment: equipment ?? this.equipment,
+      relationships: relationships ?? this.relationships,
+      flags: flags ?? this.flags,
+      eventStates: eventStates ?? this.eventStates,
+      chronicle: chronicle ?? this.chronicle,
+      runStatus: runStatus ?? this.runStatus,
+      endingId: clearEndingId ? null : (endingId ?? this.endingId),
+      isAcademyTopGraduate: isAcademyTopGraduate ?? this.isAcademyTopGraduate,
+      createdAt: createdAt,
+    );
+  }
+
+  Map<String, dynamic> toJson() {
+    return {
+      'id': id,
+      'name': name,
+      'raceId': raceId,
+      'classId': classId,
+      'age': age,
+      'academyPhase': academyPhase.id,
+      'stats': stats.toJson(),
+      'mainStats': mainStats.map((stat) => stat.id).toList(),
+      'traitIds': traitIds,
+      'gold': gold,
+      'socialStatus': socialStatus,
+      'inventory': inventory,
+      'equipment': equipment,
+      'relationships': relationships,
+      'flags': flags.toList(),
+      'eventStates': eventStates.map((e) => e.toJson()).toList(),
+      'chronicle': chronicle.map((c) => c.toJson()).toList(),
+      'runStatus': runStatus.id,
+      'endingId': endingId,
+      'isAcademyTopGraduate': isAcademyTopGraduate,
+      'createdAt': createdAt.toUtc().toIso8601String(),
+    };
+  }
+
+  static List<StatType> _validateMainStats(List<StatType> stats) {
+    if (stats.length != GameConfig.mainStatSelectionCount) {
+      throw ArgumentError(
+        'Main stats must contain exactly ${GameConfig.mainStatSelectionCount} stats, got ${stats.length}.',
+      );
+    }
+    if (stats.toSet().length != stats.length) {
+      throw ArgumentError('Main stats must not contain duplicate values.');
+    }
+    return List.unmodifiable(stats);
+  }
+}

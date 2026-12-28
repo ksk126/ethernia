@@ -1,0 +1,30 @@
+[
+  {
+    "id": "warrior",
+    "name": "전사",
+    "description": "무기와 단련된 육체로 전선을 지키는 기본 직업입니다.",
+    "roleSummary": "물리 전투 · 전위 방어 · 힘/체력 중심",
+    "isBaseClass": true
+  },
+  {
+    "id": "mage",
+    "name": "마법사",
+    "description": "마력을 연구하고 주문으로 위기를 돌파하는 기본 직업입니다.",
+    "roleSummary": "마법 전투 · 지식/연구 · 지능 중심",
+    "isBaseClass": true
+  },
+  {
+    "id": "engineer",
+    "name": "공학자",
+    "description": "장치와 도구, 분석력으로 문제를 해결하는 기본 직업입니다.",
+    "roleSummary": "기계/도구 · 분석/탐험 · 민첩/지능 중심",
+    "isBaseClass": true
+  },
+  {
+    "id": "cleric",
+    "name": "성직자",
+    "description": "신앙과 치유, 굳건한 정신으로 동료를 지탱하는 기본 직업입니다.",
+    "roleSummary": "치유/보호 · 신앙/정신 저항 · 정신력 중심",
+    "isBaseClass": true
+  }
+]

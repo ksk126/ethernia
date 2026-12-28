@@ -1,30 +1,27 @@
-// This is a basic Flutter widget test.
-//
-// To perform an interaction with a widget in your test, use the WidgetTester
-// utility in the flutter_test package. For example, you can send tap and scroll
-// gestures. You can also use WidgetTester to find child widgets in the widget
-// tree, read text, and verify that the values of widget properties are correct.
-
-import 'package:flutter/material.dart';
+import 'package:ethernia/app/app.dart';
 import 'package:flutter_test/flutter_test.dart';
-
-import 'package:ethernia/main.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
-  testWidgets('Counter increments smoke test', (WidgetTester tester) async {
-    // Build our app and trigger a frame.
-    await tester.pumpWidget(const MyApp());
+  setUp(() {
+    SharedPreferences.setMockInitialValues({});
+  });
 
-    // Verify that our counter starts at 0.
-    expect(find.text('0'), findsOneWidget);
-    expect(find.text('1'), findsNothing);
+  testWidgets('TitleScreen displays Ethernia branding and navigates to creation', (
+    WidgetTester tester,
+  ) async {
+    await tester.pumpWidget(const EtherniaApp());
+    await tester.pumpAndSettle();
 
-    // Tap the '+' icon and trigger a frame.
-    await tester.tap(find.byIcon(Icons.add));
-    await tester.pump();
+    expect(find.text('ETHERNIA'), findsOneWidget);
+    expect(find.text('CHRONICLES'), findsOneWidget);
+    expect(find.text('새 인생 시작'), findsOneWidget);
+    expect(find.text('이어하기'), findsOneWidget);
 
-    // Verify that our counter has incremented.
-    expect(find.text('0'), findsNothing);
-    expect(find.text('1'), findsOneWidget);
+    await tester.tap(find.text('새 인생 시작'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('캐릭터 생성'), findsOneWidget);
+    expect(find.text('당신의 이름은 무엇입니까?'), findsOneWidget);
   });
 }
