@@ -7,9 +7,9 @@ import 'random_provider.dart';
 
 /// 전투 전 선택 가능한 전술 태세 (구상안 9.2).
 enum BattleStance {
-  aggressive('aggressive', '정면 돌파', '공격력 +20%, 방어력 -15%'),
-  defensive('defensive', '신중한 방어', '방어력 +25%, 공격력 -10%'),
-  evasive('evasive', '회피 · 기습', '행동 순서 우위, 회피 확률 상승'),
+  aggressive('aggressive', '공격 (정면 돌파)', '공격력 +20%, 방어력 -15%'),
+  defensive('defensive', '방어 (신중한 방어)', '방어력 +25%, 공격력 -10%'),
+  evasive('evasive', '회피 (회피 · 기습)', '행동 순서 우위, 회피 확률 상승'),
   retreat('retreat', '후퇴 시도', '전투를 피하고 이탈을 시도합니다.');
 
   const BattleStance(this.id, this.label, this.description);
@@ -29,11 +29,38 @@ enum BattleOutcomeType {
   final String label;
 }
 
+enum BattleActor { player, monster, system }
+
+/// 턴별 연출과 이펙트를 결정하는 구조화 액션 타입.
+enum BattleActionType {
+  intro,
+  playerAttack,
+  monsterAttack,
+  playerDefend,
+  playerDodge,
+  retreatSuccess,
+  retreatFail,
+  summary,
+}
+
 class BattleLogEntry {
-  const BattleLogEntry({required this.turn, required this.message});
+  const BattleLogEntry({
+    required this.turn,
+    required this.message,
+    this.actionType = BattleActionType.summary,
+    this.actor = BattleActor.system,
+    this.damage = 0,
+    this.playerHpAfter,
+    this.monsterHpAfter,
+  });
 
   final int turn;
   final String message;
+  final BattleActionType actionType;
+  final BattleActor actor;
+  final int damage;
+  final int? playerHpAfter;
+  final int? monsterHpAfter;
 }
 
 class BattleResult {
@@ -76,6 +103,7 @@ class BattleResolver {
     final maxPlayerHp =
         (36 + character.stats.vitality * 3.2 + character.stats.wisdom * 0.6)
             .round();
+    final maxMonsterHp = monster.hp.round();
 
     if (stance == BattleStance.retreat) {
       final escapeChance = (0.45 +
@@ -85,6 +113,10 @@ class BattleResolver {
         logs.add(
           BattleLogEntry(
             turn: 1,
+            actionType: BattleActionType.retreatSuccess,
+            actor: BattleActor.player,
+            playerHpAfter: maxPlayerHp,
+            monsterHpAfter: maxMonsterHp,
             message: '${monster.name}의 시선을 따돌리고 무사히 후퇴했습니다.',
           ),
         );
@@ -94,7 +126,7 @@ class BattleResolver {
           outcome: BattleOutcomeType.escaped,
           playerRemainingHp: maxPlayerHp,
           playerMaxHp: maxPlayerHp,
-          monsterRemainingHp: monster.hp.round(),
+          monsterRemainingHp: maxMonsterHp,
           goldReward: 0,
           logs: logs,
         );
@@ -102,6 +134,10 @@ class BattleResolver {
       logs.add(
         BattleLogEntry(
           turn: 1,
+          actionType: BattleActionType.retreatFail,
+          actor: BattleActor.player,
+          playerHpAfter: maxPlayerHp,
+          monsterHpAfter: maxMonsterHp,
           message: '후퇴에 실패해 ${monster.name}와(과) 교전에 휘말렸습니다!',
         ),
       );
@@ -150,6 +186,10 @@ class BattleResolver {
     logs.add(
       BattleLogEntry(
         turn: 0,
+        actionType: BattleActionType.intro,
+        actor: BattleActor.system,
+        playerHpAfter: maxPlayerHp,
+        monsterHpAfter: maxMonsterHp,
         message:
             '${character.name} vs ${monster.name} 조우! '
             '(${playerFirst ? '선제 공격' : '적 선제 공격'})',
@@ -166,6 +206,7 @@ class BattleResolver {
           atk: playerAtk,
           monsterDef: monster.defense,
           monsterHp: monsterHp,
+          playerHp: playerHp,
         );
         if (monsterHp <= 0) break;
 
@@ -177,7 +218,9 @@ class BattleResolver {
           monsterAtk: monster.attack,
           playerDef: playerDef,
           dodgeChance: dodgeChance,
+          isDefensiveStance: stance == BattleStance.defensive,
           playerHp: playerHp,
+          monsterHp: monsterHp,
         );
         if (playerHp <= 0) break;
       } else {
@@ -189,7 +232,9 @@ class BattleResolver {
           monsterAtk: monster.attack,
           playerDef: playerDef,
           dodgeChance: dodgeChance,
+          isDefensiveStance: stance == BattleStance.defensive,
           playerHp: playerHp,
+          monsterHp: monsterHp,
         );
         if (playerHp <= 0) break;
 
@@ -201,6 +246,7 @@ class BattleResolver {
           atk: playerAtk,
           monsterDef: monster.defense,
           monsterHp: monsterHp,
+          playerHp: playerHp,
         );
         if (monsterHp <= 0) break;
       }
@@ -212,11 +258,17 @@ class BattleResolver {
     final goldReward = outcome == BattleOutcomeType.victory
         ? monster.goldReward
         : 0;
+    final finalPlayerHp = max(0, playerHp.round());
+    final finalMonsterHp = max(0, monsterHp.round());
 
     if (outcome == BattleOutcomeType.victory) {
       logs.add(
         BattleLogEntry(
           turn: GameConfig.maxBattleTurns,
+          actionType: BattleActionType.summary,
+          actor: BattleActor.system,
+          playerHpAfter: finalPlayerHp,
+          monsterHpAfter: finalMonsterHp,
           message: '${monster.name} 처치 완료! 보상 골드 +$goldReward',
         ),
       );
@@ -224,6 +276,10 @@ class BattleResolver {
       logs.add(
         BattleLogEntry(
           turn: GameConfig.maxBattleTurns,
+          actionType: BattleActionType.summary,
+          actor: BattleActor.system,
+          playerHpAfter: finalPlayerHp,
+          monsterHpAfter: finalMonsterHp,
           message: '${character.name}이(가) 쓰러졌습니다...',
         ),
       );
@@ -231,6 +287,10 @@ class BattleResolver {
       logs.add(
         BattleLogEntry(
           turn: GameConfig.maxBattleTurns,
+          actionType: BattleActionType.summary,
+          actor: BattleActor.system,
+          playerHpAfter: finalPlayerHp,
+          monsterHpAfter: finalMonsterHp,
           message: '장기전 끝에 승부를 내지 못하고 밀려났습니다.',
         ),
       );
@@ -240,9 +300,9 @@ class BattleResolver {
       monster: monster,
       stance: stance,
       outcome: outcome,
-      playerRemainingHp: max(0, playerHp.round()),
+      playerRemainingHp: finalPlayerHp,
       playerMaxHp: maxPlayerHp,
-      monsterRemainingHp: max(0, monsterHp.round()),
+      monsterRemainingHp: finalMonsterHp,
       goldReward: goldReward,
       logs: logs,
     );
@@ -256,14 +316,21 @@ class BattleResolver {
     required double atk,
     required double monsterDef,
     required double monsterHp,
+    required double playerHp,
   }) {
     final variance = 0.85 + _random.nextDouble() * 0.3;
     final damage = max(2.0, (atk * variance) - (monsterDef * 0.45)).round();
     final remaining = monsterHp - damage;
+    final displayRemaining = max(0, remaining.round());
     logs.add(
       BattleLogEntry(
         turn: turn,
-        message: '$playerName의 공격! $monsterName에게 $damage 피해 (남은 HP ${max(0, remaining.round())})',
+        actionType: BattleActionType.playerAttack,
+        actor: BattleActor.player,
+        damage: damage,
+        playerHpAfter: max(0, playerHp.round()),
+        monsterHpAfter: displayRemaining,
+        message: '$playerName의 공격! $monsterName에게 $damage 피해 (남은 HP $displayRemaining)',
       ),
     );
     return remaining;
@@ -277,24 +344,45 @@ class BattleResolver {
     required double monsterAtk,
     required double playerDef,
     required double dodgeChance,
+    required bool isDefensiveStance,
     required double playerHp,
+    required double monsterHp,
   }) {
     if (_random.nextDouble() < dodgeChance) {
       logs.add(
         BattleLogEntry(
           turn: turn,
+          actionType: BattleActionType.playerDodge,
+          actor: BattleActor.player,
+          damage: 0,
+          playerHpAfter: max(0, playerHp.round()),
+          monsterHpAfter: max(0, monsterHp.round()),
           message: '$monsterName의 공격을 $playerName이(가) 회피했습니다!',
         ),
       );
       return playerHp;
     }
+
     final variance = 0.85 + _random.nextDouble() * 0.3;
     final damage = max(1.0, (monsterAtk * variance) - (playerDef * 0.55)).round();
     final remaining = playerHp - damage;
+    final displayRemaining = max(0, remaining.round());
+    final actionType = isDefensiveStance
+        ? BattleActionType.playerDefend
+        : BattleActionType.monsterAttack;
+    final message = isDefensiveStance
+        ? '$playerName이(가) 방어로 버텼다! $monsterName에게 $damage 피해 (남은 HP $displayRemaining)'
+        : '$monsterName의 반격! $playerName이(가) $damage 피해 (남은 HP $displayRemaining)';
+
     logs.add(
       BattleLogEntry(
         turn: turn,
-        message: '$monsterName의 반격! $playerName이(가) $damage 피해 (남은 HP ${max(0, remaining.round())})',
+        actionType: actionType,
+        actor: isDefensiveStance ? BattleActor.player : BattleActor.monster,
+        damage: damage,
+        playerHpAfter: displayRemaining,
+        monsterHpAfter: max(0, monsterHp.round()),
+        message: message,
       ),
     );
     return remaining;

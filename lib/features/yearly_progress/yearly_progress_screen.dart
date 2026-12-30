@@ -14,6 +14,7 @@ import '../../domain/services/codex_service.dart';
 import '../../domain/services/event_resolver.dart';
 import '../../domain/services/run_ending_service.dart';
 import '../../domain/services/yearly_progression_service.dart';
+import '../battle/battle_stage_view.dart';
 
 /// 연간 진행 및 이벤트 처리 화면 (구상안 6장, 7장, 9장, 11장, 14.2).
 class YearlyProgressScreen extends StatefulWidget {
@@ -255,6 +256,7 @@ class _YearlyProgressScreenState extends State<YearlyProgressScreen> {
         ending: endingDef,
         race: content.findRace(result.character.raceId),
         characterClass: content.findClass(result.character.classId),
+        relationshipNameMap: _buildRelationshipNames(content),
       );
       await _saveRepository.saveAccountProgress(endingResult.account);
       await _saveRepository.clearCurrentCharacter();
@@ -291,6 +293,7 @@ class _YearlyProgressScreenState extends State<YearlyProgressScreen> {
           finalStatus: RunStatus.died,
           race: content.findRace(result.character.raceId),
           characterClass: content.findClass(result.character.classId),
+          relationshipNameMap: _buildRelationshipNames(content),
           customChronicleLine:
               '${result.character.age}세에 오랜 세월을 뒤로하고 평온히 눈을 감았다.',
         );
@@ -339,6 +342,12 @@ class _YearlyProgressScreenState extends State<YearlyProgressScreen> {
         SnackBar(content: Text('다음 해 진행 중 오류: $error')),
       );
     }
+  }
+
+  Map<String, String> _buildRelationshipNames(GameContentBundle content) {
+    return {
+      for (final entry in content.codex) entry.entryId: entry.title,
+    };
   }
 
   String _formatAgingSummary(YearAdvanceResult result) {
@@ -981,6 +990,8 @@ class _EventDetailSheetState extends State<_EventDetailSheet> {
   MonsterDefinition? _pendingMonster;
   BattleResult? _battleResult;
   EventResolutionResult? _result;
+  bool _isPlayingBattle = false;
+  bool _skipBattleAnimation = false;
   bool _isWorking = false;
 
   @override
@@ -995,7 +1006,19 @@ class _EventDetailSheetState extends State<_EventDetailSheet> {
           20,
           MediaQuery.of(context).viewInsets.bottom + 20,
         ),
-        child: _result != null
+        child: (_isPlayingBattle && _battleResult != null)
+            ? BattleStageView(
+                playerName: widget.character.name,
+                classId: widget.character.classId,
+                battleResult: _battleResult!,
+                onFinish: () {
+                  if (!mounted) return;
+                  setState(() {
+                    _isPlayingBattle = false;
+                  });
+                },
+              )
+            : _result != null
             ? _buildResultView(_result!)
             : (_pendingBattleChoice != null && _pendingMonster != null)
             ? _buildBattleStanceView(_pendingBattleChoice!, _pendingMonster!)
@@ -1014,25 +1037,43 @@ class _EventDetailSheetState extends State<_EventDetailSheet> {
       children: [
         const _TagChip(label: '자동 전투 준비', color: Color(0xFFD97757)),
         const SizedBox(height: 10),
-        Text(
-          monster.name,
-          style: const TextStyle(
-            fontSize: 20,
-            fontWeight: FontWeight.bold,
-            color: Color(0xFFE8DCC3),
-          ),
+        BattlePreviewArena(
+          playerName: widget.character.name,
+          classId: widget.character.classId,
+          monsterId: monster.id,
+          monsterName: monster.name,
         ),
-        const SizedBox(height: 6),
+        const SizedBox(height: 10),
         Text(
           monster.description,
           style: const TextStyle(color: Color(0xFFD4C9B5), height: 1.4),
         ),
-        const SizedBox(height: 8),
+        const SizedBox(height: 6),
         Text(
           'HP ${monster.hp.round()} · 공격 ${monster.attack.round()} · 방어 ${monster.defense.round()} · 속도 ${monster.speed.round()}',
           style: const TextStyle(fontSize: 12, color: Color(0xFFB99B61)),
         ),
-        const SizedBox(height: 16),
+        const SizedBox(height: 12),
+        Material(
+          color: const Color(0xFF1E2233),
+          clipBehavior: Clip.antiAlias,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(10),
+            side: const BorderSide(color: Colors.white12),
+          ),
+          child: CheckboxListTile(
+            dense: true,
+            value: _skipBattleAnimation,
+            onChanged: (value) =>
+                setState(() => _skipBattleAnimation = value ?? false),
+            title: const Text(
+              '전투 스킵 (바로 결과 보고 보기)',
+              style: TextStyle(fontSize: 13, color: Color(0xFFE8DCC3)),
+            ),
+            controlAffinity: ListTileControlAffinity.leading,
+          ),
+        ),
+        const SizedBox(height: 12),
         const Text(
           '전술을 선택하세요',
           style: TextStyle(
@@ -1068,6 +1109,7 @@ class _EventDetailSheetState extends State<_EventDetailSheet> {
                           _isWorking = false;
                           _battleResult = battle;
                           _result = result;
+                          _isPlayingBattle = !_skipBattleAnimation;
                         });
                       },
                 child: Container(

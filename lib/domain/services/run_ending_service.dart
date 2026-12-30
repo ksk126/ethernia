@@ -39,6 +39,19 @@ class RunEndingService {
 
   final ReincarnationService _reincarnationService;
 
+  static const Set<String> _excludedEventIds = {
+    'academy_admission',
+    'academy_prologue',
+    'academy_prologue_skip',
+    'run_died',
+    'run_retired',
+  };
+
+  static const Map<String, String> _defaultNpcNames = {
+    'npc_librarian': '왕립 대도서관 사서',
+    'npc_rival': '아카데미의 동기',
+  };
+
   RunEndingResult finalizeRun({
     required Character character,
     required AccountProgress account,
@@ -46,6 +59,7 @@ class RunEndingService {
     EndingDefinition? ending,
     Race? race,
     CharacterClass? characterClass,
+    Map<String, String> relationshipNameMap = const {},
     String? customChronicleLine,
     DateTime? timestamp,
   }) {
@@ -69,6 +83,7 @@ class RunEndingService {
       raceName: raceName,
       className: className,
       yearsLived: yearsLived,
+      relationshipNameMap: relationshipNameMap,
     );
 
     final closingEntry = ChronicleEntry(
@@ -126,6 +141,7 @@ class RunEndingService {
     required String raceName,
     required String className,
     required int yearsLived,
+    required Map<String, String> relationshipNameMap,
   }) {
     if (finalStatus == RunStatus.ended && ending != null) {
       return ending.epilogueTemplate
@@ -141,8 +157,93 @@ class RunEndingService {
           '비록 거대한 엔딩에 도달하지는 못했으나, 그의 발자취는 개인 연대기에 남았다.';
     }
 
-    return '${character.name}은(는) $raceName $className로서 '
-        '${GameConfig.startingAge}세에 시작한 여정을 ${character.age}세에 마쳤다. '
-        '그의 짧은 삶이 남긴 기억과 도감 단서는 다음 인연으로 이어진다.';
+    return _buildDeathNarrative(
+      character: character,
+      raceName: raceName,
+      className: className,
+      relationshipNameMap: relationshipNameMap,
+    );
+  }
+
+  String _buildDeathNarrative({
+    required Character character,
+    required String raceName,
+    required String className,
+    required Map<String, String> relationshipNameMap,
+  }) {
+    final buffer = StringBuffer()
+      ..write(
+        '${character.name}은 $raceName $className로서 '
+        '${GameConfig.startingAge}세에 시작한 여정을 ${character.age}세에 마쳤다.',
+      );
+
+    // 해결한 주요 사건 연대기 기술 (최대 6건)
+    final highlights = _selectDeathHighlights(character.chronicle);
+    for (var i = 0; i < highlights.length; i++) {
+      final entry = highlights[i];
+      final sentence = _ensureTrailingPeriod(entry.narrativeText.trim());
+      if (i == 0) {
+        buffer.write(' 그는 ${entry.age}세에 $sentence');
+      } else {
+        buffer.write(' ${entry.age}세에 $sentence');
+      }
+    }
+
+    // 사회관계 기술
+    final positiveRelations =
+        character.relationships.entries.where((e) => e.value > 0).toList()
+          ..sort((a, b) => b.value.compareTo(a.value));
+
+    if (positiveRelations.isNotEmpty) {
+      final topNames = positiveRelations
+          .take(3)
+          .map(
+            (e) =>
+                relationshipNameMap[e.key] ?? _defaultNpcNames[e.key] ?? e.key,
+          )
+          .join(', ');
+      final maxAffinity = positiveRelations.first.value;
+      final bondWord = maxAffinity >= 4 ? '깊은 인연' : '소중한 인연';
+      buffer.write(' 생전에 $topNames와(과) $bondWord을 맺었다.');
+    } else {
+      final useAlternative = character.id.hashCode.isEven;
+      buffer.write(
+        useAlternative
+            ? ' 생전에 특별히 친한 사람은 없었다.'
+            : ' 인간관계보다는 홀로 자신의 길에 집중한 삶이었다.',
+      );
+    }
+
+    buffer.write(' 그의 삶이 남긴 기억과 도감 단서는 인연으로 이어진다.');
+    return buffer.toString();
+  }
+
+  List<ChronicleEntry> _selectDeathHighlights(List<ChronicleEntry> chronicle) {
+    final eligible = chronicle.where((entry) {
+      if (_excludedEventIds.contains(entry.eventId)) return false;
+      if (entry.outcomeId == 'expired') return false;
+      return entry.narrativeText.trim().isNotEmpty;
+    }).toList();
+
+    const maxHighlights = 6;
+    if (eligible.length <= maxHighlights) {
+      return eligible;
+    }
+
+    // 긴 생애의 경우 첫 핵심 사건 + 고르게 분포한 주요 사건 + 마지막 사건 포함
+    final selected = <ChronicleEntry>[];
+    final step = (eligible.length - 1) / (maxHighlights - 1);
+    for (var i = 0; i < maxHighlights; i++) {
+      selected.add(eligible[(i * step).round()]);
+    }
+    return selected;
+  }
+
+  String _ensureTrailingPeriod(String text) {
+    if (text.isEmpty) return text;
+    if (text.endsWith('.') || text.endsWith('!') || text.endsWith('?')) {
+      return text;
+    }
+    return '$text.';
   }
 }
