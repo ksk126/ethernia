@@ -458,6 +458,98 @@ void main() {
       expect(pending!.termLabel, '1학기');
     });
 
+    test('micro event choices produce varied good and bad outcomes randomly', () {
+      final results = <String>{};
+      final coverChoice = const MicroEventChoice(
+        id: 'cover_flask',
+        label: '재빨리 덮개를 닫는다',
+        resultText: '',
+        outcomes: [
+          MicroEventOutcome(
+            resultText: '칭찬을 받았다!',
+            weight: 50,
+            passionDelta: 6,
+            socialDelta: 1,
+          ),
+          MicroEventOutcome(
+            resultText: '손등을 데고 혼났다!',
+            weight: 50,
+            passionDelta: -8,
+            socialDelta: -1,
+          ),
+        ],
+      );
+      for (var seed = 1; seed <= 40; seed++) {
+        final svc = WeeklySimulationService(
+          randomProvider: RandomProvider(seed),
+        );
+        results.add(svc.resolveMicroChoice(coverChoice).resultText);
+      }
+      expect(results, contains('칭찬을 받았다!'));
+      expect(results, contains('손등을 데고 혼났다!'));
+    });
+
+    test('provides major professor visits and triggers course NPC and generic micro-events', () {
+      final weekly = WeeklySimulationService(randomProvider: RandomProvider(1));
+      final warriorOptions = weekly.buildAcademyCampusOptions(
+        _makeChar(classId: 'warrior', month: 3, day: 1),
+      );
+      expect(warriorOptions.any((o) => o.id == 'campus_visit_garen'), isTrue);
+      expect(warriorOptions.last.id, 'campus_dorm_rest');
+      expect(warriorOptions.length, 6);
+
+      final mageOptions = weekly.buildAcademyCampusOptions(
+        _makeChar(classId: 'mage', month: 3, day: 1),
+      );
+      expect(mageOptions.any((o) => o.id == 'campus_visit_seria'), isTrue);
+
+      final seenMicroIds = <String>{};
+      final sawNpcAffinity = <String>{};
+      for (var seed = 1; seed <= 60; seed++) {
+        final svc = WeeklySimulationService(
+          randomProvider: RandomProvider(seed),
+        );
+        final plan = svc.simulateWeek(
+          character: _makeChar(classId: 'warrior', month: 3, day: 1),
+          chosenActivities: const [
+            WeeklyActivityOption(
+              id: 'course_sword',
+              title: '검술학 실습',
+              description: '',
+              type: WeeklyActivityType.course,
+              durationDays: 3,
+              primaryStat: StatType.strength,
+            ),
+          ],
+        );
+        for (final step in plan.steps) {
+          final micro = step.microEvent;
+          if (micro == null) continue;
+          seenMicroIds.add(micro.id);
+          for (final choice in micro.choices) {
+            final resolved = svc.resolveMicroChoice(choice);
+            sawNpcAffinity.addAll(resolved.relationshipDeltas.keys);
+          }
+        }
+      }
+      expect(
+        seenMicroIds.any(
+          (id) => id == 'micro_sword_garen' || id == 'micro_sword_elena',
+        ),
+        isTrue,
+      );
+      expect(
+        seenMicroIds.any(
+          (id) =>
+              id == 'micro_course_drowsy' ||
+              id == 'micro_course_quiz' ||
+              id == 'micro_course_smoke',
+        ),
+        isTrue,
+      );
+      expect(sawNpcAffinity.contains('npc_garen') || sawNpcAffinity.contains('npc_elena'), isTrue);
+    });
+
     test('restores legacy character JSON without passion or exam fields', () {
       final json = _makeChar().toJson()
         ..remove('passion')
