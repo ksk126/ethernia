@@ -133,6 +133,7 @@ class _AcademyPrologueScreenState extends State<AcademyPrologueScreen> {
         orientationChronicleText: chosen?.chronicleText,
         bonusFlag: chosen?.flag,
         accountFlags: account.unlockedStoryFlags,
+        codexCount: account.codex.length,
       );
       await _saveRepository.saveCurrentCharacter(updated);
 

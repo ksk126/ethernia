@@ -48,6 +48,7 @@ class YearlyProgressionService {
     String? orientationChronicleText,
     String? bonusFlag,
     Set<String> accountFlags = const {},
+    int codexCount = 0,
     int? overrideFirstYearCount,
     DateTime? timestamp,
   }) {
@@ -84,6 +85,7 @@ class YearlyProgressionService {
         character: updated,
         eventPool: eventPool,
         accountFlags: accountFlags,
+        codexCount: codexCount,
         overrideCount: overrideFirstYearCount,
       );
       final newStates = _buildEventStates(
@@ -112,6 +114,7 @@ class YearlyProgressionService {
     required Character character,
     required List<EventDefinition> eventPool,
     Set<String> accountFlags = const {},
+    int codexCount = 0,
     int? overrideEventCount,
     bool applyAging = true,
     DateTime? timestamp,
@@ -215,6 +218,7 @@ class YearlyProgressionService {
       character: agedCharacter,
       eventPool: eventPool,
       accountFlags: accountFlags,
+      codexCount: codexCount,
       overrideCount: overrideEventCount,
     );
     final newEventStates = _buildEventStates(

@@ -7,6 +7,7 @@ import '../../domain/config/game_config.dart';
 import '../../domain/models/account_progress.dart';
 import '../../domain/models/stats.dart';
 import '../../domain/services/reincarnation_service.dart';
+import '../../domain/services/reincarnation_tips.dart';
 
 /// 환생 특전 선택 화면 (구상안 12장, 14.2).
 ///
@@ -245,6 +246,47 @@ class _ReincarnationScreenState extends State<ReincarnationScreen> {
                                   ),
                                 );
                               }),
+                              const SizedBox(height: 12),
+                              Container(
+                                width: double.infinity,
+                                padding: const EdgeInsets.all(14),
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFF141826),
+                                  borderRadius: BorderRadius.circular(12),
+                                  border: Border.all(color: Colors.white12),
+                                ),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    const Text(
+                                      '다음 생을 위한 팁 · 진실의 단서',
+                                      style: TextStyle(
+                                        fontSize: 13,
+                                        fontWeight: FontWeight.bold,
+                                        color: Color(0xFFB99B61),
+                                      ),
+                                    ),
+                                    const SizedBox(height: 8),
+                                    ...ReincarnationTips.getTipsForAccount(
+                                      account,
+                                    ).map(
+                                      (tip) => Padding(
+                                        padding: const EdgeInsets.only(
+                                          bottom: 6,
+                                        ),
+                                        child: Text(
+                                          '• $tip',
+                                          style: const TextStyle(
+                                            fontSize: 12,
+                                            color: Color(0xFFD4C9B5),
+                                            height: 1.4,
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
                               const SizedBox(height: 8),
                               const Text(
                                 '※ 선택형 보상형 광고 환생은 추후 SDK 연동 단계에서 추가됩니다.',

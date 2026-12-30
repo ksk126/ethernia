@@ -2,13 +2,21 @@ import '../models/account_progress.dart';
 import '../models/character.dart';
 import '../models/codex_definition.dart';
 
-/// 계정 단위 도감 해금·단계 상승 서비스 (구상안 10장).
+/// 계정 단위 도감 해금·단계 상승 및 메타 진실 확장 서비스 (구상안 10장).
 class CodexService {
   const CodexService();
 
+  static const List<({int count, String flag, String label})> truthMilestones = [
+    (count: 5, flag: 'meta_truth_level_1', label: '진실의 조각'),
+    (count: 10, flag: 'meta_truth_level_2', label: '감춰진 역사'),
+    (count: 16, flag: 'meta_truth_level_3', label: '천공의 진실'),
+    (count: 24, flag: 'meta_truth_level_4', label: '에테르니아의 기록'),
+  ];
+
   /// 지정된 도감 항목을 해금하거나 단계를 올린다.
   ///
-  /// 이미 더 높은 단계로 해금된 경우 단계를 낮추지 않는다.
+  /// 이미 더 높은 단계로 해금된 경우 단계를 낮추지 않으며,
+  /// 누적 도감 수·카테고리별 해금 수에 따라 메타 진실 플래그를 자동 갱신한다.
   AccountProgress unlockOrAdvance({
     required AccountProgress account,
     required String entryId,
@@ -49,6 +57,58 @@ class CodexService {
     }
 
     flags.add('codex_$entryId');
+    _syncMetaTruthFlags(codex, flags);
     return account.copyWith(codex: codex, unlockedStoryFlags: flags);
+  }
+
+  /// 도감 화면에 표시할 다음 진실 확장 안내 문구를 생성한다.
+  static String nextTruthMilestoneHint(AccountProgress account) {
+    final total = account.codex.length;
+    for (final milestone in truthMilestones) {
+      if (total < milestone.count) {
+        final remaining = milestone.count - total;
+        return '다음 진실 확장 "${milestone.label}"까지 도감 $remaining건 (현재 $total/${milestone.count})';
+      }
+    }
+    return '모든 진실 확장 단계 달성! 특수 메타 엔딩 조건이 열렸습니다.';
+  }
+
+  /// 현재 달성한 메타 진실 단계(0~4)를 반환한다.
+  static int currentTruthLevel(AccountProgress account) {
+    var level = 0;
+    for (final milestone in truthMilestones) {
+      if (account.codex.length >= milestone.count) {
+        level++;
+      }
+    }
+    return level;
+  }
+
+  static void _syncMetaTruthFlags(
+    Map<String, CodexEntry> codex,
+    Set<String> flags,
+  ) {
+    final total = codex.length;
+    for (final milestone in truthMilestones) {
+      if (total >= milestone.count) {
+        flags.add(milestone.flag);
+      }
+    }
+
+    final historyCount = codex.values
+        .where((e) => e.category == CodexCategory.history)
+        .length;
+    final secretCount = codex.values
+        .where((e) => e.category == CodexCategory.secret)
+        .length;
+    final regionCount = codex.values
+        .where((e) => e.category == CodexCategory.region)
+        .length;
+
+    if (historyCount >= 2) flags.add('meta_truth_history_2');
+    if (historyCount >= 4) flags.add('meta_truth_history_4');
+    if (secretCount >= 2) flags.add('meta_truth_secret_2');
+    if (secretCount >= 4) flags.add('meta_truth_secret_4');
+    if (regionCount >= 3) flags.add('meta_truth_region_3');
   }
 }

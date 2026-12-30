@@ -71,6 +71,7 @@ class EventResolver {
     required EventDefinition event,
     required EventChoice choice,
     bool? battleWonOverride,
+    String? legacyName,
     DateTime? timestamp,
   }) {
     final now = timestamp ?? DateTime.now().toUtc();
@@ -98,6 +99,9 @@ class EventResolver {
     final inventory = List<String>.from(character.inventory);
     final relationships = Map<String, int>.from(character.relationships);
     final flags = Set<String>.from(character.flags);
+    final failedRoutes = Set<String>.from(character.failedSpecialRoutes);
+    var activeRouteId = character.activeSpecialRouteId;
+    var clearActiveRoute = false;
     final effectLabels = <String>[];
     final codexUnlocks = <CodexUnlockNotice>[];
     String? triggeredEndingId;
@@ -151,6 +155,23 @@ class EventResolver {
         case EventEffectType.deathTrigger:
           triggeredDeath = true;
           effectLabels.add('사망');
+        case EventEffectType.routeStart:
+          activeRouteId = effect.target;
+          clearActiveRoute = false;
+          effectLabels.add('특수 루트 시작');
+        case EventEffectType.routeComplete:
+          if (activeRouteId == effect.target) {
+            clearActiveRoute = true;
+            activeRouteId = null;
+          }
+          effectLabels.add('특수 루트 완수');
+        case EventEffectType.routeFail:
+          if (activeRouteId == effect.target) {
+            clearActiveRoute = true;
+            activeRouteId = null;
+          }
+          failedRoutes.add(effect.target);
+          effectLabels.add('루트 종료 (다른 길 가능)');
       }
     }
 
@@ -182,7 +203,22 @@ class EventResolver {
       }
     }
 
-    final chronicleText = outcome.chronicleText ?? event.chronicleText;
+    final rawChronicleText = outcome.chronicleText ?? event.chronicleText;
+    final chronicleText = legacyName == null
+        ? rawChronicleText
+        : rawChronicleText.replaceAll('{legacy_name}', legacyName);
+    final resolvedResultText = legacyName == null
+        ? outcome.resultText
+        : outcome.resultText.replaceAll('{legacy_name}', legacyName);
+    final resolvedOutcome = legacyName == null
+        ? outcome
+        : EventOutcome(
+            outcomeId: outcome.outcomeId,
+            resultText: resolvedResultText,
+            chronicleText: chronicleText,
+            effects: outcome.effects,
+            followUpEventIds: outcome.followUpEventIds,
+          );
     final updatedChronicle = List<ChronicleEntry>.from(character.chronicle)
       ..add(
         ChronicleEntry(
@@ -205,11 +241,14 @@ class EventResolver {
       eventStates: updatedStates,
       chronicle: updatedChronicle,
       pendingFollowUpIds: updatedFollowUps,
+      activeSpecialRouteId: activeRouteId,
+      clearActiveSpecialRoute: clearActiveRoute,
+      failedSpecialRoutes: failedRoutes,
     );
 
     return EventResolutionResult(
       character: updatedCharacter,
-      outcome: outcome,
+      outcome: resolvedOutcome,
       checkPassed: checkPassed,
       successChance: successChance,
       appliedEffectLabels: effectLabels,

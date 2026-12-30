@@ -2,22 +2,120 @@
   {
     "ending_id": "ending_kingdom_guardian",
     "title": "왕국의 수호자",
-    "description": "수많은 위기와 시련을 넘어 왕국을 지켜낸 영웅의 결말입니다.",
-    "epilogue_template": "{name}은(는) {race} {class}(으)로 왕립 아카데미를 거쳐 {years}년의 세월 동안 검과 의지로 왕국을 지켰다. 그의 선택은 수많은 이의 삶을 구했고, 훗날 왕국의 수호자로 연대기에 영원히 기록되었다.",
+    "description": "수많은 위기와 시련을 넘어 왕국을 지켜낸 인간 영웅의 결말입니다.",
+    "epilogue_template": "{name}은(는) {race} {class}(으)로 왕립 아카데미를 거쳐 {years}년의 세월 동안 검과 의지로 에르데인 왕국을 지켰다. 훗날 왕국의 수호자로 연대기에 영원히 기록되었다.",
+    "allow_archive": true
+  },
+  {
+    "ending_id": "ending_elf_heir",
+    "title": "세계수의 계승자",
+    "description": "세계수의 기억을 이어받아 엘드리엔 숲의 새로운 수호자가 된 엘프의 결말입니다.",
+    "epilogue_template": "{name}은(는) {years}년의 세월 끝에 세계수의 기억을 품고 엘드리엔 숲의 계승자가 되었다. 숲의 정령과 함께 오래된 진실을 지키며 살아갔다.",
+    "allow_archive": true
+  },
+  {
+    "ending_id": "ending_beast_chieftain",
+    "title": "대부족의 수장",
+    "description": "흩어진 수인 부족을 통합하고 새로운 연맹을 건설한 결말입니다.",
+    "epilogue_template": "{name}은(는) 잊힌 발톱의 문장을 되살려 수인 부족들을 하나로 묶었다. {years}년에 걸친 발자취는 새로운 수인 연맹의 건국 신화가 되었다.",
+    "allow_archive": true
+  },
+  {
+    "ending_id": "ending_sword_saint",
+    "title": "검성의 전설",
+    "description": "에르데인 왕국 최고의 검술가에 오른 무인의 결말입니다.",
+    "epilogue_template": "{name}은(는) 가렌 교관의 가르침을 뛰어넘어 왕국 최고의 검성이 되었다. {years}년의 수련 끝에 완성된 검기는 세월이 흘러도 회자되었다.",
+    "allow_archive": true
+  },
+  {
+    "ending_id": "ending_tower_master",
+    "title": "마탑의 주인",
+    "description": "고대 마법 연구의 정점에 올라 자신의 마탑을 세운 마법사의 결말입니다.",
+    "epilogue_template": "{name}은(는) {years}년간의 탐구 끝에 에테르의 원리를 꿰뚫고 대륙에 자신의 마탑을 세웠다. 후대의 마법사들이 그 이름을 우러러보았다.",
+    "allow_archive": true
+  },
+  {
+    "ending_id": "ending_sanctuary_master",
+    "title": "성역의 주인",
+    "description": "대성당의 최고 지도자로서 사람들을 치유하고 이끈 결말입니다.",
+    "epilogue_template": "{name}은(는) 혼란한 시대 속에서도 굳건한 신앙과 치유로 사람들을 돌보았다. {years}년의 헌신 끝에 성역의 주인으로 추대되었다.",
+    "allow_archive": true
+  },
+  {
+    "ending_id": "ending_great_explorer",
+    "title": "대륙 최고의 탐험가",
+    "description": "알려지지 않은 지역과 고대 유적을 가장 많이 밝힌 탐험가의 결말입니다.",
+    "epilogue_template": "{name}은(는) 프로스트하임에서 사하라트, 엘드리엔과 벨카르 해저까지 발길을 뻗었다. {years}년간 남긴 지도는 대륙 최고의 보물이 되었다.",
+    "allow_archive": true
+  },
+  {
+    "ending_id": "ending_legendary_merchant",
+    "title": "전설의 상인",
+    "description": "벨로스와 손을 잡고 대륙에서 가장 영향력 있는 거상이 된 결말입니다.",
+    "epilogue_template": "{name}은(는) 사막의 오아시스와 서부 항구를 잇는 대륙 최대의 상단을 완성했다. {years}년간 쌓은 신의와 수완은 전설의 상인으로 남았다.",
     "allow_archive": true
   },
   {
     "ending_id": "ending_truth_seeker",
     "title": "진리를 좇는 현자",
     "description": "잊힌 고대 문명과 북부 유적의 비밀을 밝혀낸 탐구자의 결말입니다.",
-    "epilogue_template": "{name}은(는) {years}년의 삶 끝에 금서고의 단서와 북부 유적의 봉인을 풀어냈다. {race} {class}로서 남긴 기록은 다음 세대의 탐구자들이 세계의 진실에 다가가는 첫 등불이 되었다.",
+    "epilogue_template": "{name}은(는) {years}년의 삶 끝에 금서고의 단서와 북부 유적의 봉인을 풀어냈다. {race} {class}로서 남긴 기록은 다음 세대가 세계의 진실에 다가가는 첫 등불이 되었다.",
     "allow_archive": true
   },
   {
     "ending_id": "ending_golden_guildmaster",
     "title": "길드의 전설",
     "description": "폭넓은 인맥과 탁월한 안목으로 왕국 최고의 상단과 길드를 이끈 결말입니다.",
-    "epilogue_template": "{name}은(는) {race} {class}의 이름으로 시작한 여정을 왕국 최고의 거물이자 길드장의 자리로 이끌었다. {years}년에 걸친 그의 수완과 신의는 수많은 모험가와 상인들의 전설이 되었다.",
+    "epilogue_template": "{name}은(는) {race} {class}의 이름으로 시작한 여정을 왕국 최고의 거물이자 길드장의 자리로 이끌었다. {years}년에 걸친 수완과 신의는 모험가와 상인들의 전설이 되었다.",
+    "allow_archive": true
+  },
+  {
+    "ending_id": "ending_demon_slayer",
+    "title": "마왕 토벌",
+    "description": "마왕을 쓰러뜨리고 에르데인 왕국을 구한 정통 영웅의 결말입니다.",
+    "epilogue_template": "{name}은(는) {years}년의 긴 여정 끝에 마왕의 성에서 마왕을 쓰러뜨렸다. 왕국은 평화를 되찾았으나, 흩어진 마력의 씨앗이 언젠가 다시 깨어날 날을 아무도 알지 못했다.",
+    "allow_archive": true
+  },
+  {
+    "ending_id": "ending_demon_redeemed",
+    "title": "마왕의 구원",
+    "description": "마왕의 과거를 밝혀내고 에테르의 심장을 정화해 진정한 평화를 되찾은 결말입니다.",
+    "epilogue_template": "{name}은(는) 검이 아닌 진실로 천공의 낙성 이후 천 년간 고통받던 마법사를 구원했다. 에테르의 심장은 맑게 정화되었고, 세 종족은 처음으로 같은 하늘 아래 화해했다.",
+    "allow_archive": true
+  },
+  {
+    "ending_id": "ending_new_demon_lord",
+    "title": "새로운 마왕",
+    "description": "마왕을 쓰러뜨린 뒤 그의 힘을 계승해 새로운 시대를 연 결말입니다.",
+    "epilogue_template": "{name}은(는) 심연의 힘을 외면하지 않고 스스로 받아들였다. 세상은 새로운 마왕의 탄생에 떨었지만, 그 선택의 진짜 의미는 훗날의 연대기가 증명할 것이다.",
+    "allow_archive": true
+  },
+  {
+    "ending_id": "ending_demon_pact",
+    "title": "마왕의 동맹",
+    "description": "마왕과 손을 잡고 왕국의 위선을 무너뜨린 파격적 결말입니다.",
+    "epilogue_template": "{name}은(는) 왕실이 감춰온 죄를 마주하고 마왕과의 계약을 택했다. 오래된 왕권은 흔들렸고, 대륙은 누구도 예측하지 못한 질서로 들어섰다.",
+    "allow_archive": true
+  },
+  {
+    "ending_id": "ending_creator_heir",
+    "title": "창조의 계승자",
+    "description": "세계의 마력을 관리하던 초월적 존재의 힘을 계승한 특수 엔딩입니다.",
+    "epilogue_template": "{name}은(는) 창세 신화 너머의 존재와 마주해 마력을 돌려줄지 맡길지 결단했다. {years}년의 탐구는 끝내 세계를 다스리는 새로운 관리자의 탄생으로 이어졌다.",
+    "allow_archive": true
+  },
+  {
+    "ending_id": "ending_lost_era_restorer",
+    "title": "잃어버린 시대의 복원자",
+    "description": "천공의 낙성 이전의 고대 문명과 진실을 복원한 특수 엔딩입니다.",
+    "epilogue_template": "{name}은(는) 고대 기억 장치 너머에서 천공의 낙성의 진실을 목격했다. 독점과 분쟁의 과오를 반복하지 않는 새로운 문명의 시대가 열렸다.",
+    "allow_archive": true
+  },
+  {
+    "ending_id": "ending_eternal_chronicler",
+    "title": "영원한 기록자",
+    "description": "여러 인생의 역사와 비밀을 모두 모아 세계를 기록하는 존재가 된 메타 특수 엔딩입니다.",
+    "epilogue_template": "{name}은(는) 자신의 이름이 적힌 오래된 책을 펼쳐 모든 인생이 하나의 거대한 연대기였음을 깨달았다. 그는 이제 영원한 기록자가 되어 에테르니아의 모든 삶을 지켜본다.",
     "allow_archive": true
   }
 ]

@@ -91,7 +91,14 @@ class GameContentBundle {
 /// `content/` 디렉토리의 JSON 데이터를 읽어 도메인 모델로 변환한다.
 class ContentRepository {
   ContentRepository({AssetStringLoader? assetLoader})
-    : _loadString = assetLoader ?? rootBundle.loadString;
+    : _loadString = assetLoader ?? _defaultLoadString;
+
+  static Future<String> _defaultLoadString(String path) async {
+    final data = await rootBundle.load(path);
+    return utf8.decode(
+      data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes),
+    );
+  }
 
   static const String racesPath = 'content/races/races.json';
   static const String classesPath = 'content/classes/classes.json';

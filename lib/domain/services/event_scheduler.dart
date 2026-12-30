@@ -39,13 +39,26 @@ class EventScheduler {
     return 3;
   }
 
-  /// 캐릭터의 현재 상태(및 계정 메타 플래그)가 [event]의 발생 조건을 만족하는지 검사한다.
+  /// 캐릭터의 현재 상태(및 계정 메타 플래그/도감 수)가 [event]의 발생 조건을 만족하는지 검사한다.
   bool isEligible(
     Character character,
     EventDefinition event, {
     Set<String> accountFlags = const {},
+    int codexCount = 0,
   }) {
     if (character.age < event.yearMin || character.age > event.yearMax) {
+      return false;
+    }
+
+    // 특수 루트 제어: 실패·포기한 루트는 이번 생 재등장 금지,
+    // 진행 중인 다른 특수 루트가 있을 때 새 특수 루트 시작 이벤트 차단.
+    final routeId = event.specialRouteId;
+    if (routeId != null && character.failedSpecialRoutes.contains(routeId)) {
+      return false;
+    }
+    if (event.startsSpecialRoute &&
+        character.activeSpecialRouteId != null &&
+        character.activeSpecialRouteId != routeId) {
       return false;
     }
 
@@ -97,6 +110,10 @@ class EventScheduler {
         character.socialStatus < conditions.minSocialStatus!) {
       return false;
     }
+    if (conditions.minCodexCount != null &&
+        codexCount < conditions.minCodexCount!) {
+      return false;
+    }
 
     return true;
   }
@@ -106,6 +123,7 @@ class EventScheduler {
     required Character character,
     required List<EventDefinition> eventPool,
     Set<String> accountFlags = const {},
+    int codexCount = 0,
     int? overrideCount,
   }) {
     final targetCount = (overrideCount ?? rollAnnualEventCount()).clamp(1, 3);
@@ -120,7 +138,12 @@ class EventScheduler {
       final candidate = eventById[followUpId];
       if (candidate == null) continue;
       if (selected.any((e) => e.eventId == candidate.eventId)) continue;
-      if (isEligible(character, candidate, accountFlags: accountFlags)) {
+      if (isEligible(
+        character,
+        candidate,
+        accountFlags: accountFlags,
+        codexCount: codexCount,
+      )) {
         selected.add(candidate);
         consumedFollowUps.add(followUpId);
       }
@@ -131,7 +154,12 @@ class EventScheduler {
         .where(
           (event) =>
               event.weight > 0 &&
-              isEligible(character, event, accountFlags: accountFlags) &&
+              isEligible(
+                character,
+                event,
+                accountFlags: accountFlags,
+                codexCount: codexCount,
+              ) &&
               !selected.any((chosen) => chosen.eventId == event.eventId),
         )
         .toList();

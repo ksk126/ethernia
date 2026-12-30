@@ -35,6 +35,7 @@ class EventConditions {
     this.academyPhase,
     this.minGold,
     this.minSocialStatus,
+    this.minCodexCount,
   }) : races = List.unmodifiable(races),
        classes = List.unmodifiable(classes),
        traits = List.unmodifiable(traits),
@@ -59,6 +60,7 @@ class EventConditions {
           : AcademyPhase.fromId(json['academy_phase'] as String),
       minGold: (json['min_gold'] as num?)?.toInt(),
       minSocialStatus: (json['min_social_status'] as num?)?.toInt(),
+      minCodexCount: (json['min_codex_count'] as num?)?.toInt(),
     );
   }
 
@@ -71,6 +73,7 @@ class EventConditions {
   final AcademyPhase? academyPhase;
   final int? minGold;
   final int? minSocialStatus;
+  final int? minCodexCount;
 }
 
 /// 선택지 판정 조건 (구상안 6.5).
@@ -102,7 +105,7 @@ class EventCheck {
   final double baseSuccessChance;
 }
 
-/// 명시적 이벤트 효과 타입 (구상안 15.5).
+/// 명시적 이벤트 효과 타입 (구상안 15.5 + 특수 루트 제어).
 enum EventEffectType {
   statDelta('stat_delta'),
   goldDelta('gold_delta'),
@@ -113,7 +116,10 @@ enum EventEffectType {
   codexUnlock('codex_unlock'),
   endingTrigger('ending_trigger'),
   retireTrigger('retire_trigger'),
-  deathTrigger('death_trigger');
+  deathTrigger('death_trigger'),
+  routeStart('route_start'),
+  routeComplete('route_complete'),
+  routeFail('route_fail');
 
   const EventEffectType(this.id);
 
@@ -169,7 +175,10 @@ class EventOutcome {
       resultText: json['result_text'] as String,
       chronicleText: json['chronicle_text'] as String?,
       effects: rawEffects
-          .map((item) => EventEffect.fromJson(Map<String, dynamic>.from(item as Map)))
+          .map(
+            (item) =>
+                EventEffect.fromJson(Map<String, dynamic>.from(item as Map)),
+          )
           .toList(),
       followUpEventIds: _stringList(json['follow_up_event_ids']),
     );
@@ -239,6 +248,9 @@ class EventDefinition {
     required List<EventChoice> choices,
     required this.chronicleText,
     this.repeatable = false,
+    this.specialRouteId,
+    this.startsSpecialRoute = false,
+    this.legacyEndingKey,
   }) : choices = List.unmodifiable(choices);
 
   factory EventDefinition.fromJson(Map<String, dynamic> json) {
@@ -259,10 +271,16 @@ class EventDefinition {
       deferrable: json['deferrable'] as bool? ?? false,
       maxDefer: json['max_defer'] as int?,
       choices: rawChoices
-          .map((item) => EventChoice.fromJson(Map<String, dynamic>.from(item as Map)))
+          .map(
+            (item) =>
+                EventChoice.fromJson(Map<String, dynamic>.from(item as Map)),
+          )
           .toList(),
       chronicleText: json['chronicle_text'] as String? ?? json['title'] as String,
       repeatable: json['repeatable'] as bool? ?? false,
+      specialRouteId: json['special_route_id'] as String?,
+      startsSpecialRoute: json['starts_special_route'] as bool? ?? false,
+      legacyEndingKey: json['legacy_ending_key'] as String?,
     );
   }
 
@@ -279,6 +297,13 @@ class EventDefinition {
   final List<EventChoice> choices;
   final String chronicleText;
   final bool repeatable;
+
+  /// 장기 특수 스토리 루트 ID (진행 중 다른 시작 이벤트 차단).
+  final String? specialRouteId;
+  final bool startsSpecialRoute;
+
+  /// 전생 엔딩 소문 이벤트일 때 `{legacy_name}` 치환에 사용할 엔딩 ID.
+  final String? legacyEndingKey;
 }
 
 List<String> _stringList(Object? raw) {

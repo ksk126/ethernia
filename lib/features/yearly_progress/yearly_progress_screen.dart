@@ -12,6 +12,7 @@ import '../../domain/models/stats.dart';
 import '../../domain/services/battle_resolver.dart';
 import '../../domain/services/codex_service.dart';
 import '../../domain/services/event_resolver.dart';
+import '../../domain/services/reincarnation_tips.dart';
 import '../../domain/services/run_ending_service.dart';
 import '../../domain/services/yearly_progression_service.dart';
 import '../battle/battle_stage_view.dart';
@@ -48,6 +49,7 @@ class _YearlyProgressScreenState extends State<YearlyProgressScreen> {
   late final YearlyProgressionService _progressionService;
 
   Character? _character;
+  AccountProgress? _account;
   GameContentBundle? _content;
   String? _error;
   bool _isBusy = false;
@@ -70,9 +72,11 @@ class _YearlyProgressScreenState extends State<YearlyProgressScreen> {
       final results = await Future.wait([
         _saveRepository.loadCurrentCharacter(),
         _contentRepository.loadInitialContent(),
+        _saveRepository.loadAccountProgress(),
       ]);
       final character = results[0] as Character?;
       final content = results[1] as GameContentBundle;
+      final account = results[2] as AccountProgress;
 
       if (!mounted) return;
       if (character == null) {
@@ -87,6 +91,7 @@ class _YearlyProgressScreenState extends State<YearlyProgressScreen> {
       setState(() {
         _character = character;
         _content = content;
+        _account = account;
       });
     } catch (error) {
       if (!mounted) return;
@@ -105,6 +110,13 @@ class _YearlyProgressScreenState extends State<YearlyProgressScreen> {
     if (character == null || content == null || _isBusy) return;
 
     RunEndingResult? pendingEnding;
+    final legacyName =
+        (definition.legacyEndingKey != null && _account != null)
+        ? ReincarnationTips.findLegacyCharacterName(
+            _account!,
+            definition.legacyEndingKey!,
+          )
+        : null;
 
     await showModalBottomSheet<void>(
       context: context,
@@ -120,6 +132,7 @@ class _YearlyProgressScreenState extends State<YearlyProgressScreen> {
         content: content,
         resolver: _eventResolver,
         battleResolver: _battleResolver,
+        legacyName: legacyName,
         onResolveChoice: (choice, {battleResult}) async {
           final isEscaped =
               battleResult != null &&
@@ -139,6 +152,7 @@ class _YearlyProgressScreenState extends State<YearlyProgressScreen> {
                   event: definition,
                   choice: choice,
                   battleWonOverride: battleResult?.isVictory,
+                  legacyName: legacyName,
                 );
 
           final endingResult = await _persistAfterEvent(
@@ -265,6 +279,9 @@ class _YearlyProgressScreenState extends State<YearlyProgressScreen> {
 
     await _saveRepository.saveCurrentCharacter(result.character);
     await _saveRepository.saveAccountProgress(account);
+    if (mounted) {
+      _account = account;
+    }
     return null;
   }
 
@@ -284,6 +301,7 @@ class _YearlyProgressScreenState extends State<YearlyProgressScreen> {
         character: character,
         eventPool: content.events,
         accountFlags: account.unlockedStoryFlags,
+        codexCount: account.codex.length,
       );
 
       if (result.naturalDeathOccurred) {
@@ -311,6 +329,7 @@ class _YearlyProgressScreenState extends State<YearlyProgressScreen> {
       if (!mounted) return;
       setState(() {
         _character = result.character;
+        _account = account;
         _lastAgingSummary = deltaSummary;
         _isBusy = false;
       });
@@ -574,10 +593,18 @@ class _YearlyProgressScreenState extends State<YearlyProgressScreen> {
                       ...deferredEvents.map((state) {
                         final def = content.findEvent(state.eventId);
                         if (def == null) return const SizedBox.shrink();
+                        final legacyName =
+                            (def.legacyEndingKey != null && _account != null)
+                            ? ReincarnationTips.findLegacyCharacterName(
+                                _account!,
+                                def.legacyEndingKey!,
+                              )
+                            : null;
                         return _EventCard(
                           character: character,
                           state: state,
                           event: def,
+                          legacyName: legacyName,
                           isCarriedOver: true,
                           onTap: () => _openEvent(state, def),
                         );
@@ -609,10 +636,18 @@ class _YearlyProgressScreenState extends State<YearlyProgressScreen> {
                       ...currentYearEvents.map((state) {
                         final def = content.findEvent(state.eventId);
                         if (def == null) return const SizedBox.shrink();
+                        final legacyName =
+                            (def.legacyEndingKey != null && _account != null)
+                            ? ReincarnationTips.findLegacyCharacterName(
+                                _account!,
+                                def.legacyEndingKey!,
+                              )
+                            : null;
                         return _EventCard(
                           character: character,
                           state: state,
                           event: def,
+                          legacyName: legacyName,
                           isCarriedOver: false,
                           onTap: state.isPending
                               ? () => _openEvent(state, def)
@@ -793,9 +828,31 @@ class _CharacterSummaryBanner extends StatelessWidget {
               style: const TextStyle(fontSize: 11, color: Color(0xFFB99B61)),
             ),
           ],
+          if (character.activeSpecialRouteId != null) ...[
+            const SizedBox(height: 6),
+            Text(
+              '진행 중인 특수 루트: ${_routeLabel(character.activeSpecialRouteId!)}',
+              style: const TextStyle(fontSize: 11, color: Color(0xFF8AA4D6)),
+            ),
+          ],
         ],
       ),
     );
+  }
+
+  static String _routeLabel(String routeId) {
+    return switch (routeId) {
+      'route_demon_lord' => '마왕의 귀환',
+      'route_human_heir' => '잊힌 왕가의 후손',
+      'route_elf_heir' => '세계수의 기억',
+      'route_beast_chieftain' => '잊힌 발톱',
+      'route_merchant' => '전설의 상인',
+      'route_tower' => '마탑의 주인',
+      'route_sword_saint' => '검성의 전설',
+      'route_sanctuary' => '성역의 주인',
+      'route_explorer' => '대륙 최고의 탐험가',
+      _ => routeId,
+    };
   }
 }
 
@@ -834,6 +891,7 @@ class _EventCard extends StatelessWidget {
     required this.state,
     required this.event,
     required this.isCarriedOver,
+    this.legacyName,
     this.onTap,
   });
 
@@ -841,6 +899,7 @@ class _EventCard extends StatelessWidget {
   final CharacterEventState state;
   final EventDefinition event;
   final bool isCarriedOver;
+  final String? legacyName;
   final VoidCallback? onTap;
 
   @override
@@ -914,7 +973,12 @@ class _EventCard extends StatelessWidget {
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  event.description,
+                  legacyName == null
+                      ? event.description
+                      : event.description.replaceAll(
+                          '{legacy_name}',
+                          legacyName!,
+                        ),
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
@@ -966,6 +1030,7 @@ class _EventDetailSheet extends StatefulWidget {
     required this.battleResolver,
     required this.onResolveChoice,
     required this.onDefer,
+    this.legacyName,
   });
 
   final Character character;
@@ -974,6 +1039,7 @@ class _EventDetailSheet extends StatefulWidget {
   final GameContentBundle content;
   final EventResolver resolver;
   final BattleResolver battleResolver;
+  final String? legacyName;
   final Future<EventResolutionResult> Function(
     EventChoice choice, {
     BattleResult? battleResult,
@@ -1191,7 +1257,12 @@ class _EventDetailSheetState extends State<_EventDetailSheet> {
         ),
         const SizedBox(height: 8),
         Text(
-          widget.event.description,
+          widget.legacyName == null
+              ? widget.event.description
+              : widget.event.description.replaceAll(
+                  '{legacy_name}',
+                  widget.legacyName!,
+                ),
           style: const TextStyle(
             fontSize: 14,
             color: Color(0xFFD4C9B5),

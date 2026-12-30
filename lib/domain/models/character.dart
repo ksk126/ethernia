@@ -143,6 +143,8 @@ class Character {
     List<CharacterEventState> eventStates = const [],
     List<ChronicleEntry> chronicle = const [],
     List<String> pendingFollowUpIds = const [],
+    this.activeSpecialRouteId,
+    Set<String> failedSpecialRoutes = const {},
     this.runStatus = RunStatus.active,
     this.endingId,
     this.isAcademyTopGraduate = false,
@@ -154,7 +156,8 @@ class Character {
        flags = Set.unmodifiable(flags),
        eventStates = List.unmodifiable(eventStates),
        chronicle = List.unmodifiable(chronicle),
-       pendingFollowUpIds = List.unmodifiable(pendingFollowUpIds);
+       pendingFollowUpIds = List.unmodifiable(pendingFollowUpIds),
+       failedSpecialRoutes = Set.unmodifiable(failedSpecialRoutes);
 
   factory Character.fromJson(Map<String, dynamic> json) {
     final rawMainStats = json['mainStats'] as List<dynamic>? ?? const [];
@@ -168,6 +171,8 @@ class Character {
     final rawEvents = json['eventStates'] as List<dynamic>? ?? const [];
     final rawChronicle = json['chronicle'] as List<dynamic>? ?? const [];
     final rawFollowUps = json['pendingFollowUpIds'] as List<dynamic>? ?? const [];
+    final rawFailedRoutes =
+        json['failedSpecialRoutes'] as List<dynamic>? ?? const [];
 
     return Character(
       id: json['id'] as String,
@@ -203,6 +208,9 @@ class Character {
           .map((item) => ChronicleEntry.fromJson(item as Map<String, dynamic>))
           .toList(),
       pendingFollowUpIds: rawFollowUps.map((item) => item.toString()).toList(),
+      activeSpecialRouteId: json['activeSpecialRouteId'] as String?,
+      failedSpecialRoutes:
+          rawFailedRoutes.map((item) => item.toString()).toSet(),
       runStatus: RunStatus.fromId(
         json['runStatus'] as String? ?? RunStatus.active.id,
       ),
@@ -232,10 +240,18 @@ class Character {
   final List<CharacterEventState> eventStates;
   final List<ChronicleEntry> chronicle;
   final List<String> pendingFollowUpIds;
+
+  /// 현재 진행 중인 장기 특수 루트 ID (null이면 자유 상태).
+  final String? activeSpecialRouteId;
+
+  /// 이번 인생에서 실패·포기한 특수 루트 목록 (다음 인생에서는 재도전 가능).
+  final Set<String> failedSpecialRoutes;
   final RunStatus runStatus;
   final String? endingId;
   final bool isAcademyTopGraduate;
   final DateTime createdAt;
+
+  bool get hasActiveSpecialRoute => activeSpecialRouteId != null;
 
   bool isMainStat(StatType stat) => mainStats.contains(stat);
 
@@ -275,6 +291,9 @@ class Character {
     List<CharacterEventState>? eventStates,
     List<ChronicleEntry>? chronicle,
     List<String>? pendingFollowUpIds,
+    String? activeSpecialRouteId,
+    bool clearActiveSpecialRoute = false,
+    Set<String>? failedSpecialRoutes,
     RunStatus? runStatus,
     String? endingId,
     bool clearEndingId = false,
@@ -299,6 +318,10 @@ class Character {
       eventStates: eventStates ?? this.eventStates,
       chronicle: chronicle ?? this.chronicle,
       pendingFollowUpIds: pendingFollowUpIds ?? this.pendingFollowUpIds,
+      activeSpecialRouteId: clearActiveSpecialRoute
+          ? null
+          : (activeSpecialRouteId ?? this.activeSpecialRouteId),
+      failedSpecialRoutes: failedSpecialRoutes ?? this.failedSpecialRoutes,
       runStatus: runStatus ?? this.runStatus,
       endingId: clearEndingId ? null : (endingId ?? this.endingId),
       isAcademyTopGraduate: isAcademyTopGraduate ?? this.isAcademyTopGraduate,
@@ -326,6 +349,8 @@ class Character {
       'eventStates': eventStates.map((e) => e.toJson()).toList(),
       'chronicle': chronicle.map((c) => c.toJson()).toList(),
       'pendingFollowUpIds': pendingFollowUpIds,
+      'activeSpecialRouteId': activeSpecialRouteId,
+      'failedSpecialRoutes': failedSpecialRoutes.toList(),
       'runStatus': runStatus.id,
       'endingId': endingId,
       'isAcademyTopGraduate': isAcademyTopGraduate,

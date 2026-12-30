@@ -5,6 +5,7 @@ import '../../app/router.dart';
 import '../../domain/config/game_config.dart';
 import '../../domain/models/character.dart';
 import '../../domain/models/stats.dart';
+import '../../domain/services/reincarnation_tips.dart';
 import '../../domain/services/run_ending_service.dart';
 
 /// 엔딩·사망·은퇴 결과 요약 화면 (구상안 11장).
@@ -190,6 +191,17 @@ class RunSummaryScreen extends StatelessWidget {
                               ),
                             ),
                           ],
+                          const SizedBox(height: 6),
+                          Text(
+                            ReincarnationTips.getTipsForAccount(
+                              summary.account,
+                            ).first,
+                            style: const TextStyle(
+                              fontSize: 12,
+                              color: Color(0xFFB9B2A5),
+                              height: 1.4,
+                            ),
+                          ),
                         ],
                       ),
                     ),

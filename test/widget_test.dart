@@ -52,7 +52,7 @@ void main() {
 
     await tester.tap(find.text('도감'));
     await tester.pumpAndSettle();
-    expect(find.text('도감 (0 / 12)'), findsOneWidget);
+    expect(find.text('도감 (0 / 51)'), findsOneWidget);
 
     await tester.pageBack();
     await tester.pumpAndSettle();

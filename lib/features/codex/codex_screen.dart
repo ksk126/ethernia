@@ -4,6 +4,7 @@ import '../../data/repositories/local/content_repository.dart';
 import '../../data/repositories/local/local_save_repository.dart';
 import '../../domain/models/account_progress.dart';
 import '../../domain/models/codex_definition.dart';
+import '../../domain/services/codex_service.dart';
 
 /// 계정 단위 도감 화면 (구상안 10장, 14.2).
 class CodexScreen extends StatefulWidget {
@@ -105,6 +106,52 @@ class _CodexScreenState extends State<CodexScreen> {
                   constraints: const BoxConstraints(maxWidth: 720),
                   child: Column(
                     children: [
+                      Container(
+                        width: double.infinity,
+                        margin: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFF1B1F30),
+                          borderRadius: BorderRadius.circular(10),
+                          border: Border.all(color: const Color(0xFF6B5D41)),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              '세계의 진실 확장 단계: ${CodexService.currentTruthLevel(account)} / ${CodexService.truthMilestones.length}',
+                              style: const TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.bold,
+                                color: Color(0xFFB99B61),
+                              ),
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              CodexService.nextTruthMilestoneHint(account),
+                              style: const TextStyle(
+                                fontSize: 12,
+                                color: Color(0xFFD4C9B5),
+                              ),
+                            ),
+                            const SizedBox(height: 6),
+                            ClipRRect(
+                              borderRadius: BorderRadius.circular(4),
+                              child: LinearProgressIndicator(
+                                value: _definitions.isEmpty
+                                    ? 0
+                                    : (unlockedCount / _definitions.length)
+                                          .clamp(0.0, 1.0),
+                                minHeight: 5,
+                                backgroundColor: const Color(0xFF252638),
+                                valueColor: const AlwaysStoppedAnimation<Color>(
+                                  Color(0xFFB99B61),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
                       SingleChildScrollView(
                         scrollDirection: Axis.horizontal,
                         padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),

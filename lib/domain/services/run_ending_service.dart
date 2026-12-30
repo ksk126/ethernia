@@ -50,6 +50,17 @@ class RunEndingService {
   static const Map<String, String> _defaultNpcNames = {
     'npc_librarian': '왕립 대도서관 사서',
     'npc_rival': '아카데미의 동기',
+    'npc_leonhardt': '레온하르트 베르너',
+    'npc_elena': '엘레나 폰 아르벨',
+    'npc_aiden': '에이든 실바레인',
+    'npc_miria': '미리아',
+    'npc_kyle': '카일 로젠베르크',
+    'npc_seria': '세리아 교수',
+    'npc_garen': '가렌 교관',
+    'npc_bellos': '떠돌이 상인 벨로스',
+    'npc_aria': '베테랑 모험가 아리아',
+    'npc_serena': '제2왕녀 세레나 에르데인',
+    'npc_aelia': '엘프 장로 아엘리아',
   };
 
   RunEndingResult finalizeRun({
@@ -108,12 +119,16 @@ class RunEndingService {
       final archive = List<Character>.from(account.archive)
         ..add(finalizedCharacter);
       final unlockedEndings = Set<String>.from(account.unlockedEndings);
+      final unlockedFlags = Set<String>.from(account.unlockedStoryFlags);
       if (ending != null) {
         unlockedEndings.add(ending.endingId);
+        // 전생 엔딩의 흔적(소문 이벤트 등)이 다음 인생에 남도록 메타 플래그 기록.
+        unlockedFlags.add('legacy_ending_${ending.endingId}');
       }
       updatedAccount = account.copyWith(
         archive: archive,
         unlockedEndings: unlockedEndings,
+        unlockedStoryFlags: unlockedFlags,
       );
     }
 

@@ -13,6 +13,32 @@
     "lethal_on_defeat": false
   },
   {
+    "id": "mountain_rabbit",
+    "name": "산토끼",
+    "description": "에르데인 왕국 초원에 서식하는 온순한 짐승. 원래는 사람만 보면 도망친다.",
+    "tier": 1,
+    "hp": 20,
+    "attack": 5,
+    "defense": 2,
+    "speed": 10,
+    "gold_reward": 12,
+    "codex_entry_id": "monster_mountain_rabbit",
+    "lethal_on_defeat": false
+  },
+  {
+    "id": "corrupted_rabbit",
+    "name": "오염된 산토끼",
+    "description": "검은 마력에 오염되어 몸에 검은 무늬가 돋아난 산토끼. 평소와 달리 사람을 향해 사납게 달려든다.",
+    "tier": 1,
+    "hp": 32,
+    "attack": 9,
+    "defense": 3,
+    "speed": 12,
+    "gold_reward": 24,
+    "codex_entry_id": "monster_corrupted_rabbit",
+    "lethal_on_defeat": false
+  },
+  {
     "id": "rogue_bandit",
     "name": "골목 약탈자",
     "description": "어두운 뒷골목을 노리는 무뢰배. 거친 기습으로 여행자의 주머니를 탐낸다.",
@@ -39,6 +65,32 @@
     "lethal_on_defeat": false
   },
   {
+    "id": "frost_wolf",
+    "name": "설원 늑대",
+    "description": "북부 프로스트하임 설원에 사는 늑대. 최근 알 수 없는 이유로 남하하고 있다.",
+    "tier": 2,
+    "hp": 46,
+    "attack": 12,
+    "defense": 6,
+    "speed": 14,
+    "gold_reward": 42,
+    "codex_entry_id": "monster_frost_wolf",
+    "lethal_on_defeat": false
+  },
+  {
+    "id": "desert_scorpion",
+    "name": "사막 전갈",
+    "description": "남부 사하라트의 모래 아래에 숨어 상단을 습격하는 거대 전갈.",
+    "tier": 2,
+    "hp": 48,
+    "attack": 13,
+    "defense": 7,
+    "speed": 11,
+    "gold_reward": 46,
+    "codex_entry_id": "monster_desert_scorpion",
+    "lethal_on_defeat": false
+  },
+  {
     "id": "iron_boar",
     "name": "강철 멧돼지",
     "description": "돌처럼 단단한 가죽을 가진 거대 야수. 상단의 마차를 위협한다.",
@@ -49,6 +101,19 @@
     "speed": 7,
     "gold_reward": 45,
     "codex_entry_id": "monster_iron_boar",
+    "lethal_on_defeat": false
+  },
+  {
+    "id": "ancient_treant",
+    "name": "고대 트렌트",
+    "description": "엘드리엔 숲 깊숙한 곳을 지키는 거목 정령. 검은 마력에 휘말려 적대적으로 변했다.",
+    "tier": 3,
+    "hp": 60,
+    "attack": 14,
+    "defense": 9,
+    "speed": 6,
+    "gold_reward": 60,
+    "codex_entry_id": "monster_ancient_treant",
     "lethal_on_defeat": false
   },
   {
@@ -65,6 +130,32 @@
     "lethal_on_defeat": false
   },
   {
+    "id": "black_knight",
+    "name": "검은 기사",
+    "description": "검은 성좌가 소환하거나 타락시킨 중무장 기사. 침묵 속에 대검을 휘두른다.",
+    "tier": 3,
+    "hp": 72,
+    "attack": 16,
+    "defense": 11,
+    "speed": 10,
+    "gold_reward": 80,
+    "codex_entry_id": "monster_black_knight",
+    "lethal_on_defeat": false
+  },
+  {
+    "id": "abyss_wyvern",
+    "name": "심연 와이번",
+    "description": "고대 유적과 봉인 주변을 배회하는 희귀 비룡. 검은 마력 브레스를 뿜는다.",
+    "tier": 4,
+    "hp": 78,
+    "attack": 17,
+    "defense": 11,
+    "speed": 15,
+    "gold_reward": 95,
+    "codex_entry_id": "monster_abyss_wyvern",
+    "lethal_on_defeat": false
+  },
+  {
     "id": "ancient_sentinel",
     "name": "고대 봉인 수호자",
     "description": "잊힌 왕가의 심층부를 지키는 거대한 수호병. 치명적인 힘을 지니고 있다.",
@@ -75,6 +166,19 @@
     "speed": 11,
     "gold_reward": 120,
     "codex_entry_id": "monster_ancient_sentinel",
+    "lethal_on_defeat": true
+  },
+  {
+    "id": "demon_lord",
+    "name": "마왕",
+    "description": "천공의 낙성과 함께 심연에 떨어져 오랜 세월 뒤틀린 고대 에테르의 심장 관리자.",
+    "tier": 5,
+    "hp": 108,
+    "attack": 20,
+    "defense": 13,
+    "speed": 13,
+    "gold_reward": 200,
+    "codex_entry_id": "monster_demon_lord",
     "lethal_on_defeat": true
   }
 ]
