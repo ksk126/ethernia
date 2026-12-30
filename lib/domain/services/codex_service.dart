@@ -1,8 +1,24 @@
+import '../config/game_config.dart';
 import '../models/account_progress.dart';
 import '../models/character.dart';
 import '../models/codex_definition.dart';
 
-/// 계정 단위 도감 해금·단계 상승 및 메타 진실 확장 서비스 (구상안 10장).
+/// 도감 해금/단계 상승 결과 및 완성 보상 정보.
+class CodexUnlockOutcome {
+  const CodexUnlockOutcome({
+    required this.account,
+    this.currencyEarned = 0,
+    this.completedNow = false,
+    this.maxLevel = 1,
+  });
+
+  final AccountProgress account;
+  final int currencyEarned;
+  final bool completedNow;
+  final int maxLevel;
+}
+
+/// 계정 단위 도감 해금·단계 상승, 완성 보상 및 메타 진실 확장 서비스 (구상안 10장).
 class CodexService {
   const CodexService();
 
@@ -15,8 +31,7 @@ class CodexService {
 
   /// 지정된 도감 항목을 해금하거나 단계를 올린다.
   ///
-  /// 이미 더 높은 단계로 해금된 경우 단계를 낮추지 않으며,
-  /// 누적 도감 수·카테고리별 해금 수에 따라 메타 진실 플래그를 자동 갱신한다.
+  /// 모든 단계(1~maxLevel)를 채운 시점에 1회만 소량의 환생 재화 보상을 지급한다.
   AccountProgress unlockOrAdvance({
     required AccountProgress account,
     required String entryId,
@@ -26,21 +41,45 @@ class CodexService {
     bool advanceIfUnlocked = false,
     CodexDefinition? definition,
   }) {
+    return unlockOrAdvanceWithReward(
+      account: account,
+      entryId: entryId,
+      category: category,
+      discoverer: discoverer,
+      historyNote: historyNote,
+      advanceIfUnlocked: advanceIfUnlocked,
+      definition: definition,
+    ).account;
+  }
+
+  /// 도감 해금/단계 상승과 함께 완성 보상 지급 여부를 함께 반환한다.
+  CodexUnlockOutcome unlockOrAdvanceWithReward({
+    required AccountProgress account,
+    required String entryId,
+    required CodexCategory category,
+    required Character discoverer,
+    required String historyNote,
+    bool advanceIfUnlocked = false,
+    CodexDefinition? definition,
+  }) {
     final codex = Map<String, CodexEntry>.from(account.codex);
+    final rewarded = Set<String>.from(account.rewardedCodexIds);
     final flags = Set<String>.from(account.unlockedStoryFlags);
     final existing = codex[entryId];
     final maxLevel = definition?.maxLevel ?? 4;
 
+    final int nextLevel;
     if (existing == null) {
+      nextLevel = 1;
       codex[entryId] = CodexEntry(
         entryId: entryId,
         category: category,
-        discoveredLevel: 1,
+        discoveredLevel: nextLevel,
         firstDiscoveredBy: discoverer.name,
         discoveryHistory: [historyNote],
       );
     } else {
-      final nextLevel = advanceIfUnlocked
+      nextLevel = advanceIfUnlocked
           ? (existing.discoveredLevel + 1).clamp(1, maxLevel)
           : existing.discoveredLevel;
       final history = List<String>.from(existing.discoveryHistory);
@@ -56,9 +95,27 @@ class CodexService {
       );
     }
 
+    var earned = 0;
+    var completedNow = false;
+    if (nextLevel >= maxLevel && !rewarded.contains(entryId)) {
+      rewarded.add(entryId);
+      earned = GameConfig.codexCompletionReward(maxLevel);
+      completedNow = true;
+    }
+
     flags.add('codex_$entryId');
     _syncMetaTruthFlags(codex, flags);
-    return account.copyWith(codex: codex, unlockedStoryFlags: flags);
+    return CodexUnlockOutcome(
+      account: account.copyWith(
+        codex: codex,
+        rewardedCodexIds: rewarded,
+        unlockedStoryFlags: flags,
+        reincarnationCurrency: account.reincarnationCurrency + earned,
+      ),
+      currencyEarned: earned,
+      completedNow: completedNow,
+      maxLevel: maxLevel,
+    );
   }
 
   /// 도감 화면에 표시할 다음 진실 확장 안내 문구를 생성한다.

@@ -94,12 +94,22 @@ class CharacterGenerator {
     );
   }
 
-  /// 특성 풀에서 무작위 특성 1개를 추첨한다.
-  CharacterTrait rollRandomTrait(List<CharacterTrait> traitPool) {
+  /// 해금된 등급 풀에서 무작위 특성 1개를 추첨한다 (기본값: 일반 등급만).
+  CharacterTrait rollRandomTrait(
+    List<CharacterTrait> traitPool, {
+    Set<TraitRarity> unlockedRarities = const {TraitRarity.common},
+  }) {
     if (traitPool.isEmpty) {
       throw ArgumentError('Trait pool must not be empty.');
     }
-    return _random.pickOne(traitPool);
+    final allowed = unlockedRarities.isEmpty
+        ? const {TraitRarity.common}
+        : unlockedRarities;
+    final eligible = traitPool
+        .where((trait) => allowed.contains(trait.rarity))
+        .toList();
+    final pool = eligible.isNotEmpty ? eligible : traitPool;
+    return _random.pickOne(pool);
   }
 
   /// 능력치가 초기 생성 규칙(총합 50, 각 6~15)을 만족하는지 검증한다.

@@ -437,9 +437,9 @@ void main() {
       final monsters = await ContentRepository().loadMonsters();
       final byId = {for (final m in monsters) m.id: m};
 
-      expect(byId['demon_lord']!.hp, greaterThanOrEqualTo(200));
-      expect(byId['demon_commander']!.hp, greaterThanOrEqualTo(160));
-      expect(byId['ruin_golem']!.hp, greaterThanOrEqualTo(120));
+      expect(byId['demon_lord']!.hp, greaterThanOrEqualTo(500));
+      expect(byId['demon_commander']!.hp, greaterThanOrEqualTo(400));
+      expect(byId['ruin_golem']!.hp, greaterThanOrEqualTo(250));
       expect(byId['mountain_rabbit']!.hp, lessThanOrEqualTo(25));
       expect(byId['corrupted_rabbit']!.hp, lessThanOrEqualTo(35));
     });

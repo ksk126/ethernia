@@ -6,6 +6,7 @@ import '../../domain/config/game_config.dart';
 import '../../domain/models/character.dart';
 import '../../domain/models/stats.dart';
 import '../../domain/services/reincarnation_service.dart';
+import '../../domain/services/reincarnation_shop_service.dart';
 import '../../domain/services/reincarnation_tips.dart';
 import '../../domain/services/run_ending_service.dart';
 
@@ -15,6 +16,8 @@ class RunSummaryScreen extends StatelessWidget {
 
   static const ReincarnationService _reincarnationService =
       ReincarnationService();
+  static const ReincarnationShopService _shopService =
+      ReincarnationShopService();
 
   final RunEndingResult? result;
 
@@ -177,12 +180,19 @@ class RunSummaryScreen extends StatelessWidget {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            '환생 재화 획득: +${summary.currencyEarned} '
-                            '(보유: ${summary.account.reincarnationCurrency} / 필요: ${GameConfig.reincarnationCost})',
+                            '이번 생 종료 보상: +${summary.currencyEarned}  ·  도감 완성 보상: +${summary.codexCurrencyEarned}',
                             style: const TextStyle(
                               fontSize: 13,
                               color: Color(0xFFB99B61),
                               fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            '보유 환생 재화: ${summary.account.reincarnationCurrency} (환생 각성 필요: ${GameConfig.reincarnationCost})',
+                            style: const TextStyle(
+                              fontSize: 12,
+                              color: Color(0xFFD4C9B5),
                             ),
                           ),
                           const SizedBox(height: 4),
@@ -194,8 +204,16 @@ class RunSummaryScreen extends StatelessWidget {
                             ),
                           ),
                           const SizedBox(height: 2),
+                          Text(
+                            '해금된 특성 등급: ${_shopService.describeUnlockedRarities(summary.account)}',
+                            style: const TextStyle(
+                              fontSize: 12,
+                              color: Color(0xFFB9B2A5),
+                            ),
+                          ),
+                          const SizedBox(height: 2),
                           const Text(
-                            '사망이나 은퇴를 겪어도 얻은 재화로 환생하면 다음 생이 영구히 강해집니다.',
+                            '사망하거나 은퇴해도 도감을 완성해 모은 재화는 계정에 남아 환생 상점에서 영구 강화할 수 있습니다.',
                             style: TextStyle(
                               fontSize: 11,
                               color: Colors.white54,
@@ -229,6 +247,23 @@ class RunSummaryScreen extends StatelessWidget {
                     SizedBox(
                       width: double.infinity,
                       child: FilledButton.icon(
+                        onPressed: () =>
+                            context.push(AppRouter.reincarnationShopPath),
+                        icon: const Icon(Icons.storefront_outlined),
+                        label: const Text(
+                          '환생 상점 열기 (능력치·특성 등급 해금)',
+                          style: TextStyle(fontWeight: FontWeight.bold),
+                        ),
+                        style: FilledButton.styleFrom(
+                          backgroundColor: const Color(0xFFB99B61),
+                          foregroundColor: const Color(0xFF10121B),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    SizedBox(
+                      width: double.infinity,
+                      child: OutlinedButton.icon(
                         onPressed:
                             summary.account.reincarnationCurrency >=
                                 GameConfig.reincarnationCost
@@ -238,14 +273,7 @@ class RunSummaryScreen extends StatelessWidget {
                               )
                             : null,
                         icon: const Icon(Icons.auto_awesome),
-                        label: const Text(
-                          '환생 강화 선택',
-                          style: TextStyle(fontWeight: FontWeight.bold),
-                        ),
-                        style: FilledButton.styleFrom(
-                          backgroundColor: const Color(0xFFB99B61),
-                          foregroundColor: const Color(0xFF10121B),
-                        ),
+                        label: const Text('환생 각성 선택 (+1.5 영구 누적)'),
                       ),
                     ),
                     const SizedBox(height: 10),

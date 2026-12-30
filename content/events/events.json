@@ -790,11 +790,11 @@
           },
           "failure": {
             "outcome_id": "bandit_robbed",
-            "result_text": "전투에서 밀려 주머니의 일부를 빼앗겼지만 겨우 벗어났다.",
-            "chronicle_text": "밤길의 습격으로 금화를 잃었으나 무사히 물러났다.",
+            "result_text": "기습에 밀려 주머니를 털리고 심한 부상을 입었다.",
+            "chronicle_text": "밤길의 습격으로 금화를 잃고 큰 부상을 입었다.",
             "effects": [
-              { "type": "gold_delta", "target": "gold", "value": -20 },
-              { "type": "stat_delta", "target": "vit", "value": 0.3 }
+              { "type": "gold_delta", "target": "gold", "value": -35 },
+              { "type": "stat_delta", "target": "vit", "value": -0.6 }
             ]
           }
         }
@@ -2018,11 +2018,12 @@
           },
           "failure": {
             "outcome_id": "eldrien_fail",
-            "result_text": "거목의 힘에 밀려 물러났지만 숲이 품은 위기의 실마리를 알게 되었다.",
-            "chronicle_text": "엘드리엔 숲의 트렌트를 막지 못하고 물러났다.",
+            "result_text": "거목의 일격에 짓눌려 엘드리엔 숲 깊은 곳에 쓰러졌다.",
+            "chronicle_text": "고대 트렌트와의 사투 끝에 목숨을 잃었다.",
             "effects": [
               { "type": "codex_unlock", "target": "region_eldrien", "meta": "region" },
-              { "type": "codex_unlock", "target": "npc_aelia", "meta": "character" }
+              { "type": "codex_unlock", "target": "npc_aelia", "meta": "character" },
+              { "type": "death_trigger", "target": "ancient_treant_defeat" }
             ]
           }
         }
@@ -3023,10 +3024,11 @@
           },
           "failure": {
             "outcome_id": "ragnar_escaped",
-            "result_text": "라그나르의 병력에 밀려 후퇴했으나 그의 행적을 추적할 단서를 남겼다.",
-            "chronicle_text": "라그나르의 병력 앞에서 고전하며 후퇴했다.",
+            "result_text": "라그나르의 오크 전사에게 쓰러져 북부 설원에 붉은 흔적을 남겼다.",
+            "chronicle_text": "라그나르의 병력에 맞서다 목숨을 잃었다.",
             "effects": [
-              { "type": "codex_unlock", "target": "npc_ragnar", "meta": "character" }
+              { "type": "codex_unlock", "target": "npc_ragnar", "meta": "character" },
+              { "type": "death_trigger", "target": "orc_warrior_defeat" }
             ]
           }
         }
@@ -3348,10 +3350,11 @@
           },
           "failure": {
             "outcome_id": "spirit_lost",
-            "result_text": "거센 바람에 밀렸으나 정화의 단서를 기록했다.",
-            "chronicle_text": "폭주한 숲의 정령에 맞섰으나 뜻을 이루지 못했다.",
+            "result_text": "폭주한 정령의 마력 폭풍에 휩쓸려 숨을 거두었다.",
+            "chronicle_text": "폭주한 숲의 정령을 막지 못하고 쓰러졌다.",
             "effects": [
-              { "type": "codex_unlock", "target": "monster_forest_spirit", "meta": "monster" }
+              { "type": "codex_unlock", "target": "monster_forest_spirit", "meta": "monster" },
+              { "type": "death_trigger", "target": "forest_spirit_defeat" }
             ]
           }
         }
@@ -4078,10 +4081,11 @@
           },
           "failure": {
             "outcome_id": "caravan_partial",
-            "result_text": "고전 끝에 상단 일부만 대피시켰으나 값진 실전 경험을 얻었다.",
-            "chronicle_text": "상단 수색 중 오크 전사와 치열하게 싸우고 물러났다.",
+            "result_text": "오크 전사에게 크게 다쳐 상단 물자를 잃고 간신히 목숨만 건졌다.",
+            "chronicle_text": "상단 수색 중 오크 전사에게 패배해 중상을 입었다.",
             "effects": [
-              { "type": "stat_delta", "target": "vit", "value": 0.5 },
+              { "type": "stat_delta", "target": "vit", "value": -0.6 },
+              { "type": "gold_delta", "target": "gold", "value": -25 },
               { "type": "codex_unlock", "target": "monster_orc_warrior", "meta": "monster" }
             ]
           }

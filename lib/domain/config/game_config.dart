@@ -43,8 +43,13 @@ class GameConfig {
   static const double naturalDeathBaseChance = 0.06;
   static const double naturalDeathAnnualIncrease = 0.035;
 
-  /// 자동 전투 최대 턴 수 및 자동 부활 체력 아이템 회복 비율.
+  /// 자동 전투 기본 계수, 최대 턴 수 및 자동 부활 체력 아이템 회복 비율.
   static const int maxBattleTurns = 12;
+  static const double basePlayerHp = 36.0;
+  static const double baseVitHpMultiplier = 3.2;
+  static const double baseWisHpMultiplier = 0.6;
+  static const double baseAtkMultiplier = 1.1;
+  static const double baseDefVitMultiplier = 0.45;
   static const Map<String, double> reviveItemHealRatios = {
     'healing_potion': 0.50,
     'immortal_herb': 0.75,
@@ -56,14 +61,24 @@ class GameConfig {
     'sacred_chalice': '신성한 성배',
   };
 
-  /// 환생(누적 로그라이크 강화) 및 수석 졸업 특전(1회 비누적) 설정값.
+  /// 환생(누적 로그라이크 강화)·재화(극악/짜게 설정)·수석 졸업 특전(1회 비누적) 설정값.
   static const int reincarnationCost = 40;
-  static const int rewardCurrencyEnding = 100;
-  static const int rewardCurrencyRetired = 50;
-  static const int rewardCurrencyDied = 45;
+  static const int rewardCurrencyEnding = 30;
+  static const int rewardCurrencyRetired = 8;
+  static const int rewardCurrencyDied = 5;
   static const double reincarnationStatBonus = 1.5;
   static const double reincarnationStatCap = 25.0;
   static const int reincarnationHpBonusPerLevel = 6;
+
+  /// 도감 완성 시(마지막 단계 도달 시 1회) 지급하는 환생 재화 보상 (짜게 설정).
+  static int codexCompletionReward(int maxLevel) {
+    return switch (maxLevel) {
+      <= 1 => 2,
+      2 => 3,
+      3 => 6,
+      _ => 10,
+    };
+  }
 
   static const double academyTopGraduateStatSumThreshold = 62.0;
   static const int academyTopGraduateMinStatus = 3;

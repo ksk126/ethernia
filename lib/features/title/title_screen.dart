@@ -164,6 +164,12 @@ class _TitleScreenState extends State<TitleScreen> {
                     ),
                     const SizedBox(height: 10),
                     _MenuButton(
+                      label: '환생 상점',
+                      onPressed: () =>
+                          context.push(AppRouter.reincarnationShopPath),
+                    ),
+                    const SizedBox(height: 10),
+                    _MenuButton(
                       label: '설정',
                       onPressed: () => context.push(AppRouter.settingsPath),
                     ),

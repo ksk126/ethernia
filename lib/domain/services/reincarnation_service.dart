@@ -2,14 +2,20 @@ import '../config/game_config.dart';
 import '../models/account_progress.dart';
 import '../models/character.dart';
 import '../models/stats.dart';
+import 'reincarnation_shop_service.dart';
 
 /// 누적 로그라이크 환생 강화 및 수석 졸업 특전 서비스.
 ///
 /// - 환생 시 선택한 능력치 보너스가 계정 단위로 **영구 누적**되며,
 ///   환생 레벨이 올라 최대 HP도 영구 상승한다.
+/// - 환생 상점에서 구매한 영구 업그레이드(능력치·효율·초기 자금)도 함께 적용된다.
 /// - 수석 졸업 특전은 다음 인생 1회에만 적용된다.
 class ReincarnationService {
-  const ReincarnationService();
+  const ReincarnationService({
+    this._shopService = const ReincarnationShopService(),
+  });
+
+  final ReincarnationShopService _shopService;
 
   int currencyRewardForStatus(RunStatus status) {
     return switch (status) {
@@ -21,7 +27,8 @@ class ReincarnationService {
   }
 
   int permanentHpBonusFor(AccountProgress account) {
-    return account.reincarnationLevel * GameConfig.reincarnationHpBonusPerLevel;
+    return account.reincarnationLevel * GameConfig.reincarnationHpBonusPerLevel +
+        _shopService.combatModifiersFor(account).bonusMaxHp;
   }
 
   /// 인생 종료 시 환생 재화 지급 및 수석 졸업 특전 예약.
@@ -90,6 +97,7 @@ class ReincarnationService {
     required AccountProgress account,
   }) {
     var stats = character.stats;
+    var gold = character.gold;
     final flags = Set<String>.from(character.flags);
     final labels = <String>[];
 
@@ -105,9 +113,22 @@ class ReincarnationService {
       if (parts.isNotEmpty) {
         labels.add(
           '누적 환생 Lv.${account.reincarnationLevel} (${parts.join(', ')}, '
-          '최대 HP +${permanentHpBonusFor(account)})',
+          '최대 HP +${account.reincarnationLevel * GameConfig.reincarnationHpBonusPerLevel})',
         );
       }
+    }
+
+    final shopStatBonuses = _shopService.startStatBonusesFor(account);
+    for (final entry in shopStatBonuses.entries) {
+      stats = stats.addDelta(entry.key, entry.value);
+    }
+    final shopGoldBonus = _shopService.startGoldBonusFor(account);
+    if (shopGoldBonus > 0) {
+      gold += shopGoldBonus;
+    }
+    final shopSummary = _shopService.describeAppliedUpgrades(account);
+    if (shopSummary != '구매한 상점 강화가 없습니다.') {
+      labels.add('환생 상점 ($shopSummary)');
     }
 
     if (account.hasPendingTopGraduatePerk) {
@@ -122,7 +143,7 @@ class ReincarnationService {
 
     final updatedCharacter = labels.isEmpty
         ? character
-        : character.copyWith(stats: stats, flags: flags);
+        : character.copyWith(stats: stats, gold: gold, flags: flags);
 
     final updatedAccount = account.copyWith(
       clearActiveReincarnationBonus: true,

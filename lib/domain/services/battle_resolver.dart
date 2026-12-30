@@ -103,12 +103,17 @@ class BattleResolver {
     required MonsterDefinition monster,
     BattleStance stance = BattleStance.aggressive,
     int bonusMaxHp = 0,
+    double vitHpMultiplierBonus = 0.0,
+    double atkMultiplierBonus = 0.0,
+    double defVitMultiplierBonus = 0.0,
+    double reviveHealRatioBonus = 0.0,
   }) {
     final logs = <BattleLogEntry>[];
     final maxPlayerHp =
-        (36 +
-                character.stats.vitality * 3.2 +
-                character.stats.wisdom * 0.6 +
+        (GameConfig.basePlayerHp +
+                character.stats.vitality *
+                    (GameConfig.baseVitHpMultiplier + vitHpMultiplierBonus) +
+                character.stats.wisdom * GameConfig.baseWisHpMultiplier +
                 bonusMaxHp)
             .round();
     final maxMonsterHp = monster.hp.round();
@@ -170,9 +175,13 @@ class BattleResolver {
         ? max(character.stats.intelligence, character.stats.wisdom)
         : max(character.stats.strength, character.stats.dexterity * 0.9);
 
-    var playerAtk = offensiveStat * 1.1 + character.inventory.length * 0.8;
+    var playerAtk =
+        offensiveStat * (GameConfig.baseAtkMultiplier + atkMultiplierBonus) +
+        character.inventory.length * 0.8;
     var playerDef =
-        character.stats.vitality * 0.45 + character.stats.wisdom * 0.15;
+        character.stats.vitality *
+            (GameConfig.baseDefVitMultiplier + defVitMultiplierBonus) +
+        character.stats.wisdom * 0.15;
     var playerSpeed = character.stats.dexterity;
     var dodgeChance = (0.06 + character.stats.dexterity * 0.008).clamp(0.05, 0.35);
 
@@ -249,6 +258,7 @@ class BattleResolver {
             monsterHp: monsterHp,
             availableRevives: availableRevives,
             consumedRevives: consumedRevives,
+            reviveHealRatioBonus: reviveHealRatioBonus,
           );
           if (playerHp <= 0) break;
         }
@@ -274,6 +284,7 @@ class BattleResolver {
             monsterHp: monsterHp,
             availableRevives: availableRevives,
             consumedRevives: consumedRevives,
+            reviveHealRatioBonus: reviveHealRatioBonus,
           );
           if (playerHp <= 0) break;
         }
@@ -357,11 +368,13 @@ class BattleResolver {
     required double monsterHp,
     required List<String> availableRevives,
     required List<String> consumedRevives,
+    double reviveHealRatioBonus = 0.0,
   }) {
     if (availableRevives.isEmpty) return 0;
     final itemId = availableRevives.removeAt(0);
     consumedRevives.add(itemId);
-    final ratio = GameConfig.reviveItemHealRatios[itemId] ?? 0.5;
+    final baseRatio = GameConfig.reviveItemHealRatios[itemId] ?? 0.5;
+    final ratio = (baseRatio + reviveHealRatioBonus).clamp(0.1, 1.0);
     final itemLabel = GameConfig.reviveItemLabels[itemId] ?? itemId;
     final restoredHp = max(1, (maxPlayerHp * ratio).round());
     logs.add(

@@ -150,6 +150,7 @@ class Character {
     this.runStatus = RunStatus.active,
     this.endingId,
     this.isAcademyTopGraduate = false,
+    this.codexCurrencyEarned = 0,
   }) : mainStats = _validateMainStats(mainStats),
        traitIds = List.unmodifiable(traitIds),
        inventory = List.unmodifiable(inventory),
@@ -231,6 +232,7 @@ class Character {
       ),
       endingId: json['endingId'] as String?,
       isAcademyTopGraduate: json['isAcademyTopGraduate'] as bool? ?? false,
+      codexCurrencyEarned: json['codexCurrencyEarned'] as int? ?? 0,
       createdAt: DateTime.parse(json['createdAt'] as String),
     );
   }
@@ -270,6 +272,9 @@ class Character {
   final RunStatus runStatus;
   final String? endingId;
   final bool isAcademyTopGraduate;
+
+  /// 이번 인생에서 도감 완성으로 획득한 누적 환생 재화.
+  final int codexCurrencyEarned;
   final DateTime createdAt;
 
   bool get hasActiveSpecialRoute => activeSpecialRouteId != null;
@@ -321,6 +326,7 @@ class Character {
     String? endingId,
     bool clearEndingId = false,
     bool? isAcademyTopGraduate,
+    int? codexCurrencyEarned,
   }) {
     return Character(
       id: id,
@@ -350,6 +356,7 @@ class Character {
       runStatus: runStatus ?? this.runStatus,
       endingId: clearEndingId ? null : (endingId ?? this.endingId),
       isAcademyTopGraduate: isAcademyTopGraduate ?? this.isAcademyTopGraduate,
+      codexCurrencyEarned: codexCurrencyEarned ?? this.codexCurrencyEarned,
       createdAt: createdAt,
     );
   }
@@ -383,6 +390,7 @@ class Character {
       'runStatus': runStatus.id,
       'endingId': endingId,
       'isAcademyTopGraduate': isAcademyTopGraduate,
+      'codexCurrencyEarned': codexCurrencyEarned,
       'createdAt': createdAt.toUtc().toIso8601String(),
     };
   }

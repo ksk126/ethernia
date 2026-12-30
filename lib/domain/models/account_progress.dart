@@ -1,5 +1,6 @@
 import 'character.dart';
 import 'stats.dart';
+import 'trait.dart';
 
 /// 도감 카테고리 (구상안 10.2).
 enum CodexCategory {
@@ -133,28 +134,39 @@ class AccountSettings {
 class AccountProgress {
   AccountProgress({
     Map<String, CodexEntry> codex = const {},
+    Set<String> rewardedCodexIds = const {},
     Set<String> unlockedStoryFlags = const {},
     Set<String> unlockedEndings = const {},
     List<Character> archive = const [],
     List<ReincarnationRecord> reincarnationHistory = const [],
     this.activeReincarnationBonus,
     Map<StatType, double> permanentStatBonuses = const {},
+    Map<String, int> shopUpgradeLevels = const {},
+    Set<TraitRarity> unlockedTraitRarities = const {TraitRarity.common},
     this.reincarnationLevel = 0,
     this.hasPendingTopGraduatePerk = false,
     this.reincarnationCurrency = 0,
     this.totalRuns = 0,
     this.settings = const AccountSettings(),
   }) : codex = Map.unmodifiable(codex),
+       rewardedCodexIds = Set.unmodifiable(rewardedCodexIds),
        unlockedStoryFlags = Set.unmodifiable(unlockedStoryFlags),
        unlockedEndings = Set.unmodifiable(unlockedEndings),
        archive = List.unmodifiable(archive),
        reincarnationHistory = List.unmodifiable(reincarnationHistory),
-       permanentStatBonuses = Map.unmodifiable(permanentStatBonuses);
+       permanentStatBonuses = Map.unmodifiable(permanentStatBonuses),
+       shopUpgradeLevels = Map.unmodifiable(shopUpgradeLevels),
+       unlockedTraitRarities = Set.unmodifiable({
+         TraitRarity.common,
+         ...unlockedTraitRarities,
+       });
 
   factory AccountProgress.initial() => AccountProgress();
 
   factory AccountProgress.fromJson(Map<String, dynamic> json) {
     final rawCodex = json['codex'] as Map<String, dynamic>? ?? const {};
+    final rawRewardedCodex =
+        json['rewardedCodexIds'] as List<dynamic>? ?? const [];
     final rawFlags = json['unlockedStoryFlags'] as List<dynamic>? ?? const [];
     final rawEndings = json['unlockedEndings'] as List<dynamic>? ?? const [];
     final rawArchive = json['archive'] as List<dynamic>? ?? const [];
@@ -164,7 +176,16 @@ class AccountProgress {
         json['activeReincarnationBonus'] as Map<String, dynamic>?;
     final rawPermanentBonuses =
         json['permanentStatBonuses'] as Map<String, dynamic>? ?? const {};
+    final rawShopLevels =
+        json['shopUpgradeLevels'] as Map<String, dynamic>? ?? const {};
+    final rawUnlockedRarities =
+        json['unlockedTraitRarities'] as List<dynamic>? ?? const [];
     final rawSettings = json['settings'] as Map<String, dynamic>?;
+
+    final parsedRarities = rawUnlockedRarities
+        .map((item) => TraitRarity.fromId(item.toString()))
+        .toSet()
+      ..add(TraitRarity.common);
 
     return AccountProgress(
       codex: rawCodex.map(
@@ -173,6 +194,7 @@ class AccountProgress {
           CodexEntry.fromJson(value as Map<String, dynamic>),
         ),
       ),
+      rewardedCodexIds: rawRewardedCodex.map((item) => item.toString()).toSet(),
       unlockedStoryFlags: rawFlags.map((item) => item.toString()).toSet(),
       unlockedEndings: rawEndings.map((item) => item.toString()).toSet(),
       archive: rawArchive
@@ -190,6 +212,10 @@ class AccountProgress {
       permanentStatBonuses: rawPermanentBonuses.map(
         (key, value) => MapEntry(StatType.fromId(key), (value as num).toDouble()),
       ),
+      shopUpgradeLevels: rawShopLevels.map(
+        (key, value) => MapEntry(key, (value as num).toInt()),
+      ),
+      unlockedTraitRarities: parsedRarities,
       reincarnationLevel: json['reincarnationLevel'] as int? ?? 0,
       hasPendingTopGraduatePerk:
           json['hasPendingTopGraduatePerk'] as bool? ?? false,
@@ -202,6 +228,9 @@ class AccountProgress {
   }
 
   final Map<String, CodexEntry> codex;
+
+  /// 완성(최대 단계 도달) 보상을 이미 수령한 도감 항목 ID 목록.
+  final Set<String> rewardedCodexIds;
   final Set<String> unlockedStoryFlags;
   final Set<String> unlockedEndings;
   final List<Character> archive;
@@ -212,6 +241,12 @@ class AccountProgress {
 
   /// 환생을 거듭하며 영구 누적되는 로그라이크 능력치 보너스.
   final Map<StatType, double> permanentStatBonuses;
+
+  /// 환생 상점에서 영구 구매한 업그레이드별 레벨.
+  final Map<String, int> shopUpgradeLevels;
+
+  /// 캐릭터 생성 시 무작위 특성 풀에 포함되는 해금 등급 (기본: 일반만).
+  final Set<TraitRarity> unlockedTraitRarities;
 
   /// 누적 환생 횟수 (레벨당 최대 HP 상승).
   final int reincarnationLevel;
@@ -224,6 +259,7 @@ class AccountProgress {
 
   AccountProgress copyWith({
     Map<String, CodexEntry>? codex,
+    Set<String>? rewardedCodexIds,
     Set<String>? unlockedStoryFlags,
     Set<String>? unlockedEndings,
     List<Character>? archive,
@@ -231,6 +267,8 @@ class AccountProgress {
     ReincarnationRecord? activeReincarnationBonus,
     bool clearActiveReincarnationBonus = false,
     Map<StatType, double>? permanentStatBonuses,
+    Map<String, int>? shopUpgradeLevels,
+    Set<TraitRarity>? unlockedTraitRarities,
     int? reincarnationLevel,
     bool? hasPendingTopGraduatePerk,
     int? reincarnationCurrency,
@@ -239,6 +277,7 @@ class AccountProgress {
   }) {
     return AccountProgress(
       codex: codex ?? this.codex,
+      rewardedCodexIds: rewardedCodexIds ?? this.rewardedCodexIds,
       unlockedStoryFlags: unlockedStoryFlags ?? this.unlockedStoryFlags,
       unlockedEndings: unlockedEndings ?? this.unlockedEndings,
       archive: archive ?? this.archive,
@@ -248,6 +287,9 @@ class AccountProgress {
           : (activeReincarnationBonus ?? this.activeReincarnationBonus),
       permanentStatBonuses:
           permanentStatBonuses ?? this.permanentStatBonuses,
+      shopUpgradeLevels: shopUpgradeLevels ?? this.shopUpgradeLevels,
+      unlockedTraitRarities:
+          unlockedTraitRarities ?? this.unlockedTraitRarities,
       reincarnationLevel: reincarnationLevel ?? this.reincarnationLevel,
       hasPendingTopGraduatePerk:
           hasPendingTopGraduatePerk ?? this.hasPendingTopGraduatePerk,
@@ -261,6 +303,7 @@ class AccountProgress {
   Map<String, dynamic> toJson() {
     return {
       'codex': codex.map((key, value) => MapEntry(key, value.toJson())),
+      'rewardedCodexIds': rewardedCodexIds.toList(),
       'unlockedStoryFlags': unlockedStoryFlags.toList(),
       'unlockedEndings': unlockedEndings.toList(),
       'archive': archive.map((character) => character.toJson()).toList(),
@@ -271,6 +314,9 @@ class AccountProgress {
       'permanentStatBonuses': permanentStatBonuses.map(
         (key, value) => MapEntry(key.id, value),
       ),
+      'shopUpgradeLevels': shopUpgradeLevels,
+      'unlockedTraitRarities':
+          unlockedTraitRarities.map((rarity) => rarity.id).toList(),
       'reincarnationLevel': reincarnationLevel,
       'hasPendingTopGraduatePerk': hasPendingTopGraduatePerk,
       'reincarnationCurrency': reincarnationCurrency,

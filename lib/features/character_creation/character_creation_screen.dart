@@ -12,6 +12,7 @@ import '../../domain/models/stats.dart';
 import '../../domain/models/trait.dart';
 import '../../domain/services/character_generator.dart';
 import '../../domain/services/reincarnation_service.dart';
+import '../../domain/services/reincarnation_shop_service.dart';
 
 /// 구상안 4.1 순서를 따르는 캐릭터 생성 화면.
 ///
@@ -53,6 +54,8 @@ class _CharacterCreationScreenState extends State<CharacterCreationScreen> {
   late final CharacterGenerator _generator;
   static const ReincarnationService _reincarnationService =
       ReincarnationService();
+  static const ReincarnationShopService _shopService =
+      ReincarnationShopService();
   final TextEditingController _nameController = TextEditingController();
 
   GameContentBundle? _content;
@@ -110,7 +113,10 @@ class _CharacterCreationScreenState extends State<CharacterCreationScreen> {
       setState(() {
         _content = bundle;
         _account = account;
-        _rolledTrait ??= _generator.rollRandomTrait(bundle.traits);
+        _rolledTrait ??= _generator.rollRandomTrait(
+          bundle.traits,
+          unlockedRarities: account.unlockedTraitRarities,
+        );
       });
     } catch (error) {
       if (!mounted) return;
@@ -626,14 +632,18 @@ class _CharacterCreationScreenState extends State<CharacterCreationScreen> {
                   ),
                 ),
               ),
-              if ((_account != null &&
-                      (_account!.reincarnationLevel > 0 ||
-                          _account!.permanentStatBonuses.isNotEmpty)) ||
-                  (_account?.hasPendingTopGraduatePerk ?? false)) ...[
+              if (_account != null) ...[
                 const Divider(height: 20, color: Colors.white12),
-                if (_account != null &&
-                    (_account!.reincarnationLevel > 0 ||
-                        _account!.permanentStatBonuses.isNotEmpty))
+                Text(
+                  '해금된 특성 등급: ${_shopService.describeUnlockedRarities(_account!)}',
+                  style: const TextStyle(
+                    fontSize: 12,
+                    color: Color(0xFFB99B61),
+                  ),
+                ),
+                if (_account!.reincarnationLevel > 0 ||
+                    _account!.permanentStatBonuses.isNotEmpty) ...[
+                  const SizedBox(height: 4),
                   Text(
                     '영구 누적 강화: ${_reincarnationService.describePermanentBonuses(_account!)}',
                     style: const TextStyle(
@@ -641,7 +651,20 @@ class _CharacterCreationScreenState extends State<CharacterCreationScreen> {
                       color: Color(0xFF8CC59A),
                     ),
                   ),
-                if (_account?.hasPendingTopGraduatePerk ?? false)
+                ],
+                if (_shopService.describeAppliedUpgrades(_account!) !=
+                    '구매한 상점 강화가 없습니다.') ...[
+                  const SizedBox(height: 4),
+                  Text(
+                    '환생 상점 강화: ${_shopService.describeAppliedUpgrades(_account!)}',
+                    style: const TextStyle(
+                      fontSize: 12,
+                      color: Color(0xFF8CC59A),
+                    ),
+                  ),
+                ],
+                if (_account!.hasPendingTopGraduatePerk) ...[
+                  const SizedBox(height: 4),
                   Text(
                     '예약된 수석 졸업 특전 (비누적 1회): '
                     '전 능력치 +${GameConfig.topGraduateAllStatBonus.toStringAsFixed(1)}',
@@ -650,6 +673,7 @@ class _CharacterCreationScreenState extends State<CharacterCreationScreen> {
                       color: Color(0xFF8CC59A),
                     ),
                   ),
+                ],
               ],
             ],
           ),

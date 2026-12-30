@@ -64,6 +64,19 @@ void main() {
     await tester.pageBack();
     await tester.pumpAndSettle();
 
+    await tester.tap(find.text('환생 상점'));
+    await tester.pumpAndSettle();
+    expect(find.text('힘 기본 강화 [+0.5]'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.text('체력 효율 업그레이드 [+0.4]'),
+      250,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(find.text('체력 효율 업그레이드 [+0.4]'), findsOneWidget);
+
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+
     await tester.tap(find.text('설정'));
     await tester.pumpAndSettle();
     expect(find.text('아카데미 프롤로그 기본 스킵'), findsOneWidget);

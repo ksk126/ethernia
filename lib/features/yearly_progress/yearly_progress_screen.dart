@@ -14,6 +14,7 @@ import '../../domain/services/battle_resolver.dart';
 import '../../domain/services/codex_service.dart';
 import '../../domain/services/event_resolver.dart';
 import '../../domain/services/reincarnation_service.dart';
+import '../../domain/services/reincarnation_shop_service.dart';
 import '../../domain/services/reincarnation_tips.dart';
 import '../../domain/services/run_ending_service.dart';
 import '../../domain/services/yearly_progression_service.dart';
@@ -45,6 +46,8 @@ class _YearlyProgressScreenState extends State<YearlyProgressScreen> {
   static const RunEndingService _runEndingService = RunEndingService();
   static const ReincarnationService _reincarnationService =
       ReincarnationService();
+  static const ReincarnationShopService _shopService =
+      ReincarnationShopService();
 
   late final SaveRepository _saveRepository;
   late final ContentRepository _contentRepository;
@@ -139,6 +142,9 @@ class _YearlyProgressScreenState extends State<YearlyProgressScreen> {
         bonusMaxHp: _account == null
             ? 0
             : _reincarnationService.permanentHpBonusFor(_account!),
+        combatModifiers: _account == null
+            ? const ShopCombatModifiers()
+            : _shopService.combatModifiersFor(_account!),
         legacyName: legacyName,
         onResolveChoice: (choice, {battleResult}) async {
           final isEscaped =
@@ -173,17 +179,24 @@ class _YearlyProgressScreenState extends State<YearlyProgressScreen> {
                   legacyName: legacyName,
                 );
 
-          final endingResult = await _persistAfterEvent(
+          final persisted = await _persistAfterEvent(
             result: result,
             battleResult: battleResult,
             content: content,
           );
-          if (endingResult != null) {
-            pendingEnding = endingResult;
+          if (persisted.ending != null) {
+            pendingEnding = persisted.ending;
           } else if (mounted) {
             setState(() {
-              _character = result.character;
+              _character = persisted.character;
             });
+            if (persisted.codexRewardNotes.isNotEmpty) {
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(
+                  content: Text(persisted.codexRewardNotes.join(' · ')),
+                ),
+              );
+            }
           }
           return result;
         },
@@ -240,39 +253,68 @@ class _YearlyProgressScreenState extends State<YearlyProgressScreen> {
     );
   }
 
-  Future<RunEndingResult?> _persistAfterEvent({
+  Future<({
+    RunEndingResult? ending,
+    Character character,
+    List<String> codexRewardNotes,
+  })> _persistAfterEvent({
     required EventResolutionResult result,
     required GameContentBundle content,
     BattleResult? battleResult,
   }) async {
     var account = await _saveRepository.loadAccountProgress();
+    var earnedCodexCurrency = 0;
+    final rewardNotes = <String>[];
 
-    // 전투 조우/승리 몬스터 도감 기록
+    // 전투 조우/승리 몬스터 도감 기록 및 완성 시 1회 보상 지급
     if (battleResult != null) {
       final entryId = battleResult.monster.codexEntryId;
-      account = _codexService.unlockOrAdvance(
+      final def = content.findCodexDefinition(entryId);
+      final outcome = _codexService.unlockOrAdvanceWithReward(
         account: account,
         entryId: entryId,
         category: CodexCategory.monster,
         discoverer: result.character,
         historyNote: '${result.character.age}세 전투 조우 (${battleResult.outcome.label})',
         advanceIfUnlocked: battleResult.isVictory,
-        definition: content.findCodexDefinition(entryId),
+        definition: def,
       );
+      account = outcome.account;
+      if (outcome.currencyEarned > 0) {
+        earnedCodexCurrency += outcome.currencyEarned;
+        rewardNotes.add(
+          '도감 완성 [${def?.title ?? entryId}] 환생 재화 +${outcome.currencyEarned}',
+        );
+      }
     }
 
-    // 이벤트 도감 해금 처리
+    // 이벤트 도감 해금 처리 및 완성 시 1회 보상 지급
     for (final notice in result.codexUnlocks) {
-      account = _codexService.unlockOrAdvance(
+      final def = content.findCodexDefinition(notice.entryId);
+      final outcome = _codexService.unlockOrAdvanceWithReward(
         account: account,
         entryId: notice.entryId,
         category: CodexCategory.fromId(notice.categoryId),
         discoverer: result.character,
         historyNote: '${result.character.age}세 사건 중 발견',
         advanceIfUnlocked: true,
-        definition: content.findCodexDefinition(notice.entryId),
+        definition: def,
       );
+      account = outcome.account;
+      if (outcome.currencyEarned > 0) {
+        earnedCodexCurrency += outcome.currencyEarned;
+        rewardNotes.add(
+          '도감 완성 [${def?.title ?? notice.entryId}] 환생 재화 +${outcome.currencyEarned}',
+        );
+      }
     }
+
+    final updatedCharacter = earnedCodexCurrency == 0
+        ? result.character
+        : result.character.copyWith(
+            codexCurrencyEarned:
+                result.character.codexCurrencyEarned + earnedCodexCurrency,
+          );
 
     if (result.terminatesRun) {
       final finalStatus = result.triggeredEndingId != null
@@ -282,25 +324,33 @@ class _YearlyProgressScreenState extends State<YearlyProgressScreen> {
           ? null
           : content.findEnding(result.triggeredEndingId!);
       final endingResult = _runEndingService.finalizeRun(
-        character: result.character,
+        character: updatedCharacter,
         account: account,
         finalStatus: finalStatus,
         ending: endingDef,
-        race: content.findRace(result.character.raceId),
-        characterClass: content.findClass(result.character.classId),
+        race: content.findRace(updatedCharacter.raceId),
+        characterClass: content.findClass(updatedCharacter.classId),
         relationshipNameMap: _buildRelationshipNames(content),
       );
       await _saveRepository.saveAccountProgress(endingResult.account);
       await _saveRepository.clearCurrentCharacter();
-      return endingResult;
+      return (
+        ending: endingResult,
+        character: updatedCharacter,
+        codexRewardNotes: rewardNotes,
+      );
     }
 
-    await _saveRepository.saveCurrentCharacter(result.character);
+    await _saveRepository.saveCurrentCharacter(updatedCharacter);
     await _saveRepository.saveAccountProgress(account);
     if (mounted) {
       _account = account;
     }
-    return null;
+    return (
+      ending: null,
+      character: updatedCharacter,
+      codexRewardNotes: rewardNotes,
+    );
   }
 
   Future<void> _handleNextYear() async {
@@ -1055,6 +1105,7 @@ class _EventDetailSheet extends StatefulWidget {
     required this.onResolveChoice,
     required this.onDefer,
     this.bonusMaxHp = 0,
+    this.combatModifiers = const ShopCombatModifiers(),
     this.legacyName,
   });
 
@@ -1065,6 +1116,7 @@ class _EventDetailSheet extends StatefulWidget {
   final EventResolver resolver;
   final BattleResolver battleResolver;
   final int bonusMaxHp;
+  final ShopCombatModifiers combatModifiers;
   final String? legacyName;
   final Future<EventResolutionResult> Function(
     EventChoice choice, {
@@ -1201,6 +1253,14 @@ class _EventDetailSheetState extends State<_EventDetailSheet> {
                           monster: monster,
                           stance: stance,
                           bonusMaxHp: widget.bonusMaxHp,
+                          vitHpMultiplierBonus:
+                              widget.combatModifiers.vitHpMultiplierBonus,
+                          atkMultiplierBonus:
+                              widget.combatModifiers.atkMultiplierBonus,
+                          defVitMultiplierBonus:
+                              widget.combatModifiers.defVitMultiplierBonus,
+                          reviveHealRatioBonus:
+                              widget.combatModifiers.reviveHealRatioBonus,
                         );
                         final result = await widget.onResolveChoice(
                           choice,

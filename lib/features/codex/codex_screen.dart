@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../data/repositories/local/content_repository.dart';
 import '../../data/repositories/local/local_save_repository.dart';
+import '../../domain/config/game_config.dart';
 import '../../domain/models/account_progress.dart';
 import '../../domain/models/codex_definition.dart';
 import '../../domain/services/codex_service.dart';
@@ -73,6 +74,14 @@ class _CodexScreenState extends State<CodexScreen> {
         : _definitions
               .where((def) => account.codex.containsKey(def.entryId))
               .length;
+    final completedCount = account == null
+        ? 0
+        : _definitions
+              .where((def) {
+                final e = account.codex[def.entryId];
+                return e != null && e.discoveredLevel >= def.maxLevel;
+              })
+              .length;
 
     return Scaffold(
       appBar: AppBar(
@@ -124,6 +133,14 @@ class _CodexScreenState extends State<CodexScreen> {
                                 fontSize: 12,
                                 fontWeight: FontWeight.bold,
                                 color: Color(0xFFB99B61),
+                              ),
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              '완성(최종 단계): $completedCount / ${_definitions.length}  ·  보유 환생 재화: ${account.reincarnationCurrency}',
+                              style: const TextStyle(
+                                fontSize: 12,
+                                color: Color(0xFF8CC59A),
                               ),
                             ),
                             const SizedBox(height: 4),
@@ -192,9 +209,12 @@ class _CodexScreenState extends State<CodexScreen> {
                                 itemBuilder: (context, index) {
                                   final def = filtered[index];
                                   final entry = account.codex[def.entryId];
+                                  final rewarded = account.rewardedCodexIds
+                                      .contains(def.entryId);
                                   return _CodexEntryCard(
                                     definition: def,
                                     entry: entry,
+                                    rewarded: rewarded,
                                   );
                                 },
                               ),
@@ -243,15 +263,18 @@ class _CodexEntryCard extends StatelessWidget {
   const _CodexEntryCard({
     required this.definition,
     required this.entry,
+    required this.rewarded,
   });
 
   final CodexDefinition definition;
   final CodexEntry? entry;
+  final bool rewarded;
 
   @override
   Widget build(BuildContext context) {
     final isUnlocked = entry != null;
     final level = entry?.discoveredLevel ?? 0;
+    final rewardAmount = GameConfig.codexCompletionReward(definition.maxLevel);
 
     return Container(
       padding: const EdgeInsets.all(14),
@@ -305,6 +328,18 @@ class _CodexEntryCard extends StatelessWidget {
                   '미발견',
                   style: TextStyle(fontSize: 11, color: Colors.white38),
                 ),
+              const Spacer(),
+              Text(
+                rewarded
+                    ? '보상 수령 (+$rewardAmount)'
+                    : '완성 시 +$rewardAmount',
+                style: TextStyle(
+                  fontSize: 11,
+                  color: rewarded
+                      ? const Color(0xFF8CC59A)
+                      : const Color(0xFFB99B61),
+                ),
+              ),
             ],
           ),
           const SizedBox(height: 8),

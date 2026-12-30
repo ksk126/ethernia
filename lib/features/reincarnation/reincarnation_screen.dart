@@ -7,6 +7,7 @@ import '../../domain/config/game_config.dart';
 import '../../domain/models/account_progress.dart';
 import '../../domain/models/stats.dart';
 import '../../domain/services/reincarnation_service.dart';
+import '../../domain/services/reincarnation_shop_service.dart';
 import '../../domain/services/reincarnation_tips.dart';
 
 /// 환생(누적 로그라이크 강화) 선택 화면.
@@ -28,6 +29,8 @@ class ReincarnationScreen extends StatefulWidget {
 
 class _ReincarnationScreenState extends State<ReincarnationScreen> {
   static const ReincarnationService _service = ReincarnationService();
+  static const ReincarnationShopService _shopService =
+      ReincarnationShopService();
 
   late final SaveRepository _saveRepository;
   AccountProgress? _account;
@@ -142,6 +145,40 @@ class _ReincarnationScreenState extends State<ReincarnationScreen> {
                                         fontSize: 12,
                                         color: Color(0xFF8CC59A),
                                         fontWeight: FontWeight.w600,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 4),
+                                    Text(
+                                      '해금된 특성 등급: ${_shopService.describeUnlockedRarities(account)}',
+                                      style: const TextStyle(
+                                        fontSize: 12,
+                                        color: Color(0xFFB9B2A5),
+                                      ),
+                                    ),
+                                    const SizedBox(height: 4),
+                                    Text(
+                                      '상점 강화: ${_shopService.describeAppliedUpgrades(account)}',
+                                      style: const TextStyle(
+                                        fontSize: 12,
+                                        color: Color(0xFFB9B2A5),
+                                      ),
+                                    ),
+                                    const SizedBox(height: 8),
+                                    OutlinedButton.icon(
+                                      onPressed: () async {
+                                        await context.push(
+                                          AppRouter.reincarnationShopPath,
+                                        );
+                                        if (mounted) {
+                                          await _load();
+                                        }
+                                      },
+                                      icon: const Icon(
+                                        Icons.storefront_outlined,
+                                        size: 16,
+                                      ),
+                                      label: const Text(
+                                        '환생 상점 열기 (능력치·특성 등급 해금)',
                                       ),
                                     ),
                                     if (account.hasPendingTopGraduatePerk) ...[

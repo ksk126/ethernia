@@ -16,6 +16,7 @@ class RunEndingResult {
     required this.summaryNarrative,
     this.endingTitle,
     this.currencyEarned = 0,
+    this.codexCurrencyEarned = 0,
   });
 
   final Character character;
@@ -24,6 +25,7 @@ class RunEndingResult {
   final String summaryNarrative;
   final String? endingTitle;
   final int currencyEarned;
+  final int codexCurrencyEarned;
 }
 
 /// 사망·은퇴·엔딩 처리와 보관함 등록 규칙을 담당하는 서비스 (구상안 11장, 12장).
@@ -146,6 +148,7 @@ class RunEndingService {
       summaryNarrative: summaryNarrative,
       endingTitle: ending?.title,
       currencyEarned: currencyEarned,
+      codexCurrencyEarned: finalizedCharacter.codexCurrencyEarned,
     );
   }
 
