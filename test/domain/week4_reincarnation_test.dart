@@ -47,8 +47,8 @@ Character _makeRunCharacter({
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  group('Reincarnation non-stacking (#29)', () {
-    test('replaces prior bonus instead of stacking and consumes on start', () {
+  group('Reincarnation cumulative roguelike stacking (#29)', () {
+    test('stacks permanent bonuses and HP bonus across lives', () {
       const service = ReincarnationService();
       var account = AccountProgress(reincarnationCurrency: 200);
 
@@ -58,24 +58,34 @@ void main() {
         previousCharacterId: 'run_1',
         selectedStat: StatType.strength,
       );
+      expect(account.reincarnationLevel, 1);
       expect(
-        account.activeReincarnationBonus?.selectedBonusStat,
-        StatType.strength,
+        account.permanentStatBonuses[StatType.strength],
+        closeTo(GameConfig.reincarnationStatBonus, 1e-9),
       );
 
-      // 2차 환생: 지능 선택 -> 힘 보너스는 중첩되지 않고 대체되어야 함
+      // 2차 환생: 지능 선택 -> 힘 보너스가 사라지지 않고 함께 누적됨
       account = service.selectReincarnationBonus(
         account: account,
         previousCharacterId: 'run_2',
         selectedStat: StatType.intelligence,
       );
+      expect(account.reincarnationLevel, 2);
       expect(
-        account.activeReincarnationBonus?.selectedBonusStat,
-        StatType.intelligence,
+        account.permanentStatBonuses[StatType.strength],
+        closeTo(GameConfig.reincarnationStatBonus, 1e-9),
+      );
+      expect(
+        account.permanentStatBonuses[StatType.intelligence],
+        closeTo(GameConfig.reincarnationStatBonus, 1e-9),
+      );
+      expect(
+        service.permanentHpBonusFor(account),
+        2 * GameConfig.reincarnationHpBonusPerLevel,
       );
       expect(account.reincarnationHistory.length, 2);
 
-      // 새 인생 시작 시 지능 보너스만 1회 적용되고 계정에서 소모됨
+      // 새 인생 시작 시 누적된 보너스가 모두 적용되고 계정에서 유지됨
       final base = _makeRunCharacter(
         id: 'run_3',
         stats: const Stats(
@@ -91,21 +101,29 @@ void main() {
         account: account,
       );
 
-      expect(applied.character.stats.getValue(StatType.strength), closeTo(10, 1e-9));
+      expect(
+        applied.character.stats.getValue(StatType.strength),
+        closeTo(10 + GameConfig.reincarnationStatBonus, 1e-9),
+      );
       expect(
         applied.character.stats.getValue(StatType.intelligence),
         closeTo(10 + GameConfig.reincarnationStatBonus, 1e-9),
       );
       expect(applied.account.activeReincarnationBonus, isNull);
+      expect(applied.account.reincarnationLevel, 2);
 
-      // 다음 캐릭터는 재환생 없이 보너스를 받지 못함
+      // 다음 캐릭터도 재환생 없이 동일한 영구 누적 보너스를 계속 유지함
       final secondRun = service.applyAndConsumeStartPerks(
         character: base,
         account: applied.account,
       );
       expect(
+        secondRun.character.stats.getValue(StatType.strength),
+        closeTo(10 + GameConfig.reincarnationStatBonus, 1e-9),
+      );
+      expect(
         secondRun.character.stats.getValue(StatType.intelligence),
-        closeTo(10, 1e-9),
+        closeTo(10 + GameConfig.reincarnationStatBonus, 1e-9),
       );
     });
   });

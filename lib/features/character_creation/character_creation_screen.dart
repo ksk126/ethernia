@@ -185,7 +185,7 @@ class _CharacterCreationScreenState extends State<CharacterCreationScreen> {
 
       final perkSummary = applied.appliedPerkLabels.isEmpty
           ? ''
-          : '\n적용된 특전 (이번 인생 1회): ${applied.appliedPerkLabels.join(', ')}';
+          : '\n적용된 환생·특전: ${applied.appliedPerkLabels.join(', ')}';
 
       await showDialog<void>(
         context: context,
@@ -626,14 +626,16 @@ class _CharacterCreationScreenState extends State<CharacterCreationScreen> {
                   ),
                 ),
               ),
-              if (_account?.activeReincarnationBonus != null ||
+              if ((_account != null &&
+                      (_account!.reincarnationLevel > 0 ||
+                          _account!.permanentStatBonuses.isNotEmpty)) ||
                   (_account?.hasPendingTopGraduatePerk ?? false)) ...[
                 const Divider(height: 20, color: Colors.white12),
-                if (_account?.activeReincarnationBonus != null)
+                if (_account != null &&
+                    (_account!.reincarnationLevel > 0 ||
+                        _account!.permanentStatBonuses.isNotEmpty))
                   Text(
-                    '예약된 환생 특전 (비누적 1회): '
-                    '${_account!.activeReincarnationBonus!.selectedBonusStat.label} '
-                    '+${_account!.activeReincarnationBonus!.bonusValue.toStringAsFixed(1)}',
+                    '영구 누적 강화: ${_reincarnationService.describePermanentBonuses(_account!)}',
                     style: const TextStyle(
                       fontSize: 12,
                       color: Color(0xFF8CC59A),

@@ -3,11 +3,11 @@ import '../models/account_progress.dart';
 import '../models/character.dart';
 import '../models/stats.dart';
 
-/// 환생 특전 및 수석 졸업 특전 적용/소모 서비스 (구상안 5.3, 12장).
+/// 누적 로그라이크 환생 강화 및 수석 졸업 특전 서비스.
 ///
-/// 핵심 규칙:
-/// - 환생 특전은 영구 중첩되지 않으며 새 선택 시 이전 특전을 대체한다.
-/// - 수석 졸업 특전도 다음 인생 1회에만 적용되고 영구 누적되지 않는다.
+/// - 환생 시 선택한 능력치 보너스가 계정 단위로 **영구 누적**되며,
+///   환생 레벨이 올라 최대 HP도 영구 상승한다.
+/// - 수석 졸업 특전은 다음 인생 1회에만 적용된다.
 class ReincarnationService {
   const ReincarnationService();
 
@@ -20,7 +20,11 @@ class ReincarnationService {
     };
   }
 
-  /// 인생 종료 시 환생 재화 지급 및 수석 졸업 특전 갱신.
+  int permanentHpBonusFor(AccountProgress account) {
+    return account.reincarnationLevel * GameConfig.reincarnationHpBonusPerLevel;
+  }
+
+  /// 인생 종료 시 환생 재화 지급 및 수석 졸업 특전 예약.
   AccountProgress grantPostRunRewards({
     required AccountProgress account,
     required Character finishedCharacter,
@@ -36,9 +40,7 @@ class ReincarnationService {
     return account.reincarnationCurrency >= GameConfig.reincarnationCost;
   }
 
-  /// 환생 재화를 소모해 다음 인생에 적용할 단일 능력치 보너스를 설정한다.
-  ///
-  /// 기존 [AccountProgress.activeReincarnationBonus]가 있더라도 중첩하지 않고 교체한다.
+  /// 환생 재화를 소모해 선택한 능력치를 영구 누적 강화하고 환생 레벨을 1 올린다.
   AccountProgress selectReincarnationBonus({
     required AccountProgress account,
     required String previousCharacterId,
@@ -49,6 +51,16 @@ class ReincarnationService {
     if (!adRewardFlag && account.reincarnationCurrency < cost) {
       throw StateError('Not enough reincarnation currency.');
     }
+
+    final updatedPermanent = Map<StatType, double>.from(
+      account.permanentStatBonuses,
+    );
+    final currentBonus = updatedPermanent[selectedStat] ?? 0.0;
+    final nextBonus = (currentBonus + GameConfig.reincarnationStatBonus).clamp(
+      0.0,
+      GameConfig.reincarnationStatCap,
+    );
+    updatedPermanent[selectedStat] = nextBonus;
 
     final record = ReincarnationRecord(
       previousCharacterId: previousCharacterId,
@@ -61,11 +73,14 @@ class ReincarnationService {
     return account.copyWith(
       reincarnationCurrency: account.reincarnationCurrency - cost,
       activeReincarnationBonus: record,
+      permanentStatBonuses: updatedPermanent,
+      reincarnationLevel: account.reincarnationLevel + 1,
       reincarnationHistory: [...account.reincarnationHistory, record],
     );
   }
 
-  /// 새 캐릭터 생성 시 보류 중인 환생·수석 졸업 특전을 1회 적용하고 계정에서 소모한다.
+  /// 새 캐릭터 생성 시 영구 환생 누적 보너스를 유지한 채 적용하고,
+  /// 1회성 수석 졸업 특전만 소모한다.
   ({
     Character character,
     AccountProgress account,
@@ -78,16 +93,21 @@ class ReincarnationService {
     final flags = Set<String>.from(character.flags);
     final labels = <String>[];
 
-    final reincarnation = account.activeReincarnationBonus;
-    if (reincarnation != null) {
-      stats = stats.addDelta(
-        reincarnation.selectedBonusStat,
-        reincarnation.bonusValue,
-      );
-      labels.add(
-        '환생 특전: ${reincarnation.selectedBonusStat.label} '
-        '+${reincarnation.bonusValue.toStringAsFixed(1)}',
-      );
+    if (account.permanentStatBonuses.isNotEmpty) {
+      final parts = <String>[];
+      for (final stat in StatType.values) {
+        final bonus = account.permanentStatBonuses[stat] ?? 0.0;
+        if (bonus > 0) {
+          stats = stats.addDelta(stat, bonus);
+          parts.add('${stat.shortLabel} +${bonus.toStringAsFixed(1)}');
+        }
+      }
+      if (parts.isNotEmpty) {
+        labels.add(
+          '누적 환생 Lv.${account.reincarnationLevel} (${parts.join(', ')}, '
+          '최대 HP +${permanentHpBonusFor(account)})',
+        );
+      }
     }
 
     if (account.hasPendingTopGraduatePerk) {
@@ -114,5 +134,22 @@ class ReincarnationService {
       account: updatedAccount,
       appliedPerkLabels: labels,
     );
+  }
+
+  String describePermanentBonuses(AccountProgress account) {
+    if (account.reincarnationLevel == 0 &&
+        account.permanentStatBonuses.isEmpty) {
+      return '아직 누적된 환생 강화가 없습니다.';
+    }
+    final statParts = StatType.values
+        .where((stat) => (account.permanentStatBonuses[stat] ?? 0) > 0)
+        .map(
+          (stat) =>
+              '${stat.label} +${account.permanentStatBonuses[stat]!.toStringAsFixed(1)}',
+        )
+        .toList();
+    final hpBonus = permanentHpBonusFor(account);
+    final joined = statParts.isEmpty ? '없음' : statParts.join(' · ');
+    return '환생 Lv.${account.reincarnationLevel} · 최대 HP +$hpBonus · $joined';
   }
 }

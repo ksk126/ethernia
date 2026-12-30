@@ -93,6 +93,46 @@ void main() {
         );
       }
     });
+
+    test('consumes healing_potion automatically before dying and applies bonusMaxHp', () {
+      const boss = MonsterDefinition(
+        id: 'demon_lord',
+        name: '마왕',
+        description: '테스트 보스',
+        tier: 5,
+        hp: 230,
+        attack: 35,
+        defense: 20,
+        speed: 14,
+        goldReward: 250,
+        codexEntryId: 'monster_demon_lord',
+      );
+      final heroWithoutPotion = _makeCharacter();
+      final heroWithPotion = heroWithoutPotion.copyWith(
+        inventory: const ['healing_potion'],
+      );
+      final resolver1 = BattleResolver(randomProvider: RandomProvider(7));
+      final resolver2 = BattleResolver(randomProvider: RandomProvider(7));
+
+      final withoutResult = resolver1.resolveBattle(
+        character: heroWithoutPotion,
+        monster: boss,
+        stance: BattleStance.aggressive,
+      );
+      final withResult = resolver2.resolveBattle(
+        character: heroWithPotion,
+        monster: boss,
+        stance: BattleStance.aggressive,
+        bonusMaxHp: 12,
+      );
+
+      expect(withResult.playerMaxHp, withoutResult.playerMaxHp + 12);
+      expect(withResult.consumedReviveItems, contains('healing_potion'));
+      expect(
+        withResult.logs.any((e) => e.actionType == BattleActionType.playerRevive),
+        isTrue,
+      );
+    });
   });
 
   group('Enhanced death narrative', () {

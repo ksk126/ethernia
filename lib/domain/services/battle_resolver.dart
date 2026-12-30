@@ -38,6 +38,7 @@ enum BattleActionType {
   monsterAttack,
   playerDefend,
   playerDodge,
+  playerRevive,
   retreatSuccess,
   retreatFail,
   summary,
@@ -73,7 +74,9 @@ class BattleResult {
     required this.monsterRemainingHp,
     required this.goldReward,
     required List<BattleLogEntry> logs,
-  }) : logs = List.unmodifiable(logs);
+    List<String> consumedReviveItems = const [],
+  }) : logs = List.unmodifiable(logs),
+       consumedReviveItems = List.unmodifiable(consumedReviveItems);
 
   final MonsterDefinition monster;
   final BattleStance stance;
@@ -83,6 +86,7 @@ class BattleResult {
   final int monsterRemainingHp;
   final int goldReward;
   final List<BattleLogEntry> logs;
+  final List<String> consumedReviveItems;
 
   bool get isVictory => outcome == BattleOutcomeType.victory;
 }
@@ -98,12 +102,26 @@ class BattleResolver {
     required Character character,
     required MonsterDefinition monster,
     BattleStance stance = BattleStance.aggressive,
+    int bonusMaxHp = 0,
   }) {
     final logs = <BattleLogEntry>[];
     final maxPlayerHp =
-        (36 + character.stats.vitality * 3.2 + character.stats.wisdom * 0.6)
+        (36 +
+                character.stats.vitality * 3.2 +
+                character.stats.wisdom * 0.6 +
+                bonusMaxHp)
             .round();
     final maxMonsterHp = monster.hp.round();
+
+    // 인벤토리 내 체력 자동 부활 아이템 준비 (저렴한 순으로 먼저 사용).
+    final availableRevives = <String>[];
+    for (final itemId in GameConfig.reviveItemHealRatios.keys) {
+      final count = character.inventory.where((i) => i == itemId).length;
+      for (var c = 0; c < count; c++) {
+        availableRevives.add(itemId);
+      }
+    }
+    final consumedRevives = <String>[];
 
     if (stance == BattleStance.retreat) {
       final escapeChance = (0.45 +
@@ -222,7 +240,18 @@ class BattleResolver {
           playerHp: playerHp,
           monsterHp: monsterHp,
         );
-        if (playerHp <= 0) break;
+        if (playerHp <= 0) {
+          playerHp = _tryAutoRevive(
+            logs: logs,
+            turn: turn,
+            playerName: character.name,
+            maxPlayerHp: maxPlayerHp,
+            monsterHp: monsterHp,
+            availableRevives: availableRevives,
+            consumedRevives: consumedRevives,
+          );
+          if (playerHp <= 0) break;
+        }
       } else {
         playerHp = _performMonsterAttack(
           logs: logs,
@@ -236,7 +265,18 @@ class BattleResolver {
           playerHp: playerHp,
           monsterHp: monsterHp,
         );
-        if (playerHp <= 0) break;
+        if (playerHp <= 0) {
+          playerHp = _tryAutoRevive(
+            logs: logs,
+            turn: turn,
+            playerName: character.name,
+            maxPlayerHp: maxPlayerHp,
+            monsterHp: monsterHp,
+            availableRevives: availableRevives,
+            consumedRevives: consumedRevives,
+          );
+          if (playerHp <= 0) break;
+        }
 
         monsterHp = _performPlayerAttack(
           logs: logs,
@@ -305,7 +345,38 @@ class BattleResolver {
       monsterRemainingHp: finalMonsterHp,
       goldReward: goldReward,
       logs: logs,
+      consumedReviveItems: consumedRevives,
     );
+  }
+
+  double _tryAutoRevive({
+    required List<BattleLogEntry> logs,
+    required int turn,
+    required String playerName,
+    required int maxPlayerHp,
+    required double monsterHp,
+    required List<String> availableRevives,
+    required List<String> consumedRevives,
+  }) {
+    if (availableRevives.isEmpty) return 0;
+    final itemId = availableRevives.removeAt(0);
+    consumedRevives.add(itemId);
+    final ratio = GameConfig.reviveItemHealRatios[itemId] ?? 0.5;
+    final itemLabel = GameConfig.reviveItemLabels[itemId] ?? itemId;
+    final restoredHp = max(1, (maxPlayerHp * ratio).round());
+    logs.add(
+      BattleLogEntry(
+        turn: turn,
+        actionType: BattleActionType.playerRevive,
+        actor: BattleActor.player,
+        damage: 0,
+        playerHpAfter: restoredHp,
+        monsterHpAfter: max(0, monsterHp.round()),
+        message:
+            '위기의 순간! [$itemLabel]이(가) 자동 사용되어 $playerName이(가) 다시 일어섰다! (HP $restoredHp 회복)',
+      ),
+    );
+    return restoredHp.toDouble();
   }
 
   double _performPlayerAttack({

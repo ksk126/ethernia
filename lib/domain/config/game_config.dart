@@ -38,23 +38,35 @@ class GameConfig {
   static const double agingVariance = 0.08;
   static const double minStatFloor = 1.0;
 
-  /// 고령 자연사 판정 테스트 제안값.
-  static const int naturalDeathCheckStartAge = 75;
-  static const double naturalDeathBaseChance = 0.04;
-  static const double naturalDeathAnnualIncrease = 0.025;
+  /// 고령 자연사 판정 테스트 제안값 (엔딩 난이도 상향 반영).
+  static const int naturalDeathCheckStartAge = 65;
+  static const double naturalDeathBaseChance = 0.06;
+  static const double naturalDeathAnnualIncrease = 0.035;
 
-  /// 자동 전투 최대 턴 수.
+  /// 자동 전투 최대 턴 수 및 자동 부활 체력 아이템 회복 비율.
   static const int maxBattleTurns = 12;
+  static const Map<String, double> reviveItemHealRatios = {
+    'healing_potion': 0.50,
+    'immortal_herb': 0.75,
+    'sacred_chalice': 0.90,
+  };
+  static const Map<String, String> reviveItemLabels = {
+    'healing_potion': '생명 회복약',
+    'immortal_herb': '불사의 약초',
+    'sacred_chalice': '신성한 성배',
+  };
 
-  /// 환생 및 수석 졸업 특전 테스트 제안값 (구상안 5.3, 12장 — 모두 비누적).
-  static const int reincarnationCost = 50;
+  /// 환생(누적 로그라이크 강화) 및 수석 졸업 특전(1회 비누적) 설정값.
+  static const int reincarnationCost = 40;
   static const int rewardCurrencyEnding = 100;
-  static const int rewardCurrencyRetired = 40;
-  static const int rewardCurrencyDied = 25;
-  static const double reincarnationStatBonus = 2.0;
+  static const int rewardCurrencyRetired = 50;
+  static const int rewardCurrencyDied = 45;
+  static const double reincarnationStatBonus = 1.5;
+  static const double reincarnationStatCap = 25.0;
+  static const int reincarnationHpBonusPerLevel = 6;
 
-  static const double academyTopGraduateStatSumThreshold = 60.0;
-  static const int academyTopGraduateMinStatus = 2;
+  static const double academyTopGraduateStatSumThreshold = 62.0;
+  static const int academyTopGraduateMinStatus = 3;
   static const double topGraduateAllStatBonus = 0.5;
   static const String academyTopGraduatePerkFlag = 'academy_top_graduate_perk';
 

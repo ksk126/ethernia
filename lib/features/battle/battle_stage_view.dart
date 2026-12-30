@@ -241,6 +241,7 @@ class _BattleStageViewState extends State<BattleStageView>
             Color? playerFlash;
             Color? monsterFlash;
             bool showPlayerShield = false;
+            bool showPlayerRevive = false;
             String? playerPopup;
             Color playerPopupColor = const Color(0xFFD97757);
             String? monsterPopup;
@@ -274,6 +275,12 @@ class _BattleStageViewState extends State<BattleStageView>
                 playerOpacity = 1.0 - (0.55 * pulse);
                 playerPopup = '회피!';
                 playerPopupColor = const Color(0xFF8CC59A);
+              case BattleActionType.playerRevive:
+                showPlayerRevive = true;
+                playerFlash = const Color(0xFF8CE99A)
+                    .withValues(alpha: 0.38 * pulse);
+                playerPopup = '부활! HP ${currentEntry!.playerHpAfter ?? ''}';
+                playerPopupColor = const Color(0xFFFFE066);
               case BattleActionType.retreatSuccess:
                 playerOffsetX = -30 * pulse;
                 playerOpacity = 1.0 - (0.45 * pulse);
@@ -314,6 +321,7 @@ class _BattleStageViewState extends State<BattleStageView>
                       opacity: playerOpacity,
                       flashColor: playerFlash,
                       showShield: showPlayerShield,
+                      showRevive: showPlayerRevive,
                       showSlash: showPlayerSlash,
                       popupText: playerPopup,
                       popupColor: playerPopupColor,
@@ -347,6 +355,7 @@ class _BattleStageViewState extends State<BattleStageView>
                       opacity: 1.0,
                       flashColor: monsterFlash,
                       showShield: false,
+                      showRevive: false,
                       showSlash: showMonsterSlash,
                       popupText: monsterPopup,
                       popupColor: monsterPopupColor,
@@ -430,6 +439,7 @@ class _CombatantColumn extends StatelessWidget {
     required this.offsetX,
     required this.opacity,
     required this.showShield,
+    required this.showRevive,
     required this.showSlash,
     required this.popupColor,
     required this.popupLift,
@@ -447,6 +457,7 @@ class _CombatantColumn extends StatelessWidget {
   final double opacity;
   final Color? flashColor;
   final bool showShield;
+  final bool showRevive;
   final bool showSlash;
   final String? popupText;
   final Color popupColor;
@@ -493,6 +504,19 @@ class _CombatantColumn extends StatelessWidget {
                       color: const Color(0xFF7FD9FF).withValues(alpha: 0.14),
                     ),
                   ),
+                if (showRevive)
+                  Container(
+                    width: 90,
+                    height: 90,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      border: Border.all(
+                        color: const Color(0xFFFFE066),
+                        width: 3,
+                      ),
+                      color: const Color(0xFF8CE99A).withValues(alpha: 0.22),
+                    ),
+                  ),
                 Container(
                   padding: const EdgeInsets.all(4),
                   decoration: BoxDecoration(
@@ -506,6 +530,16 @@ class _CombatantColumn extends StatelessWidget {
                     Icons.flash_on_rounded,
                     color: Color(0xFFFFD166),
                     size: 40,
+                  ),
+                if (showRevive)
+                  const Positioned(
+                    left: 0,
+                    top: 0,
+                    child: Icon(
+                      Icons.favorite_rounded,
+                      color: Color(0xFF8CE99A),
+                      size: 24,
+                    ),
                   ),
                 if (showShield)
                   const Positioned(

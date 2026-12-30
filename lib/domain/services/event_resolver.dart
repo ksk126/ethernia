@@ -85,6 +85,25 @@ class EventResolver {
       outcome = battleWonOverride
           ? choice.successOutcome
           : choice.failureOutcome!;
+    } else if (choice.outcomeVariants.isNotEmpty) {
+      final matching = choice.outcomeVariants
+          .where((v) => v.weight > 0 && v.matches(character))
+          .toList();
+      if (matching.isNotEmpty) {
+        final totalWeight = matching.fold<int>(0, (sum, v) => sum + v.weight);
+        var roll = _random.nextInt(totalWeight);
+        ConditionalOutcome picked = matching.last;
+        for (final variant in matching) {
+          roll -= variant.weight;
+          if (roll < 0) {
+            picked = variant;
+            break;
+          }
+        }
+        outcome = picked.outcome;
+      } else {
+        outcome = choice.successOutcome;
+      }
     } else if (choice.check != null && choice.failureOutcome != null) {
       successChance = calculateSuccessChance(character, choice.check!);
       checkPassed = _random.nextDouble() < successChance;

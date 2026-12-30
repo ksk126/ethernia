@@ -138,6 +138,8 @@ class AccountProgress {
     List<Character> archive = const [],
     List<ReincarnationRecord> reincarnationHistory = const [],
     this.activeReincarnationBonus,
+    Map<StatType, double> permanentStatBonuses = const {},
+    this.reincarnationLevel = 0,
     this.hasPendingTopGraduatePerk = false,
     this.reincarnationCurrency = 0,
     this.totalRuns = 0,
@@ -146,7 +148,8 @@ class AccountProgress {
        unlockedStoryFlags = Set.unmodifiable(unlockedStoryFlags),
        unlockedEndings = Set.unmodifiable(unlockedEndings),
        archive = List.unmodifiable(archive),
-       reincarnationHistory = List.unmodifiable(reincarnationHistory);
+       reincarnationHistory = List.unmodifiable(reincarnationHistory),
+       permanentStatBonuses = Map.unmodifiable(permanentStatBonuses);
 
   factory AccountProgress.initial() => AccountProgress();
 
@@ -159,6 +162,8 @@ class AccountProgress {
         json['reincarnationHistory'] as List<dynamic>? ?? const [];
     final rawActiveBonus =
         json['activeReincarnationBonus'] as Map<String, dynamic>?;
+    final rawPermanentBonuses =
+        json['permanentStatBonuses'] as Map<String, dynamic>? ?? const {};
     final rawSettings = json['settings'] as Map<String, dynamic>?;
 
     return AccountProgress(
@@ -182,6 +187,10 @@ class AccountProgress {
       activeReincarnationBonus: rawActiveBonus == null
           ? null
           : ReincarnationRecord.fromJson(rawActiveBonus),
+      permanentStatBonuses: rawPermanentBonuses.map(
+        (key, value) => MapEntry(StatType.fromId(key), (value as num).toDouble()),
+      ),
+      reincarnationLevel: json['reincarnationLevel'] as int? ?? 0,
       hasPendingTopGraduatePerk:
           json['hasPendingTopGraduatePerk'] as bool? ?? false,
       reincarnationCurrency: json['reincarnationCurrency'] as int? ?? 0,
@@ -198,8 +207,14 @@ class AccountProgress {
   final List<Character> archive;
   final List<ReincarnationRecord> reincarnationHistory;
 
-  /// 다음 새 인생에 1회 적용되는 환생 특전 (비누적).
+  /// 직전 환생 선택 기록(호환용).
   final ReincarnationRecord? activeReincarnationBonus;
+
+  /// 환생을 거듭하며 영구 누적되는 로그라이크 능력치 보너스.
+  final Map<StatType, double> permanentStatBonuses;
+
+  /// 누적 환생 횟수 (레벨당 최대 HP 상승).
+  final int reincarnationLevel;
 
   /// 수석 졸업 후 다음 새 인생에 1회 적용되는 특전 여부 (비누적).
   final bool hasPendingTopGraduatePerk;
@@ -215,6 +230,8 @@ class AccountProgress {
     List<ReincarnationRecord>? reincarnationHistory,
     ReincarnationRecord? activeReincarnationBonus,
     bool clearActiveReincarnationBonus = false,
+    Map<StatType, double>? permanentStatBonuses,
+    int? reincarnationLevel,
     bool? hasPendingTopGraduatePerk,
     int? reincarnationCurrency,
     int? totalRuns,
@@ -229,6 +246,9 @@ class AccountProgress {
       activeReincarnationBonus: clearActiveReincarnationBonus
           ? null
           : (activeReincarnationBonus ?? this.activeReincarnationBonus),
+      permanentStatBonuses:
+          permanentStatBonuses ?? this.permanentStatBonuses,
+      reincarnationLevel: reincarnationLevel ?? this.reincarnationLevel,
       hasPendingTopGraduatePerk:
           hasPendingTopGraduatePerk ?? this.hasPendingTopGraduatePerk,
       reincarnationCurrency:
@@ -248,6 +268,10 @@ class AccountProgress {
           .map((record) => record.toJson())
           .toList(),
       'activeReincarnationBonus': activeReincarnationBonus?.toJson(),
+      'permanentStatBonuses': permanentStatBonuses.map(
+        (key, value) => MapEntry(key.id, value),
+      ),
+      'reincarnationLevel': reincarnationLevel,
       'hasPendingTopGraduatePerk': hasPendingTopGraduatePerk,
       'reincarnationCurrency': reincarnationCurrency,
       'totalRuns': totalRuns,

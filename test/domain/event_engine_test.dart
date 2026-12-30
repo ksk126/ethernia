@@ -45,13 +45,13 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   group('Events content', () {
-    test('loads 82 valid MVP events with unique IDs', () async {
+    test('loads 84 valid MVP events with unique IDs', () async {
       final repo = ContentRepository();
       final events = await repo.loadEvents();
 
-      expect(events.length, 82);
+      expect(events.length, 84);
       final ids = events.map((e) => e.eventId).toSet();
-      expect(ids.length, 82);
+      expect(ids.length, 84);
       for (final event in events) {
         expect(event.choices, isNotEmpty);
       }

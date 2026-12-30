@@ -139,12 +139,13 @@
       "academy_phase": "enrolled"
     },
     "weight": 22,
-    "deferrable": false,
+    "deferrable": true,
+    "max_defer": 1,
     "choices": [
       {
         "choice_id": "socialize",
         "label": "귀빈과 동기들에게 인사를 나눈다",
-        "description": "매력과 지위를 다지는 자리",
+        "description": "매력과 지위를 다지는 자리 (실수 위험 있음)",
         "outcomes": {
           "default": {
             "outcome_id": "socialize_ok",
@@ -156,7 +157,35 @@
               { "type": "flag_set", "target": "met_festival_friend" }
             ]
           }
-        }
+        },
+        "outcome_variants": [
+          {
+            "weight": 50,
+            "outcome": {
+              "outcome_id": "socialize_ok",
+              "result_text": "활발하게 대화를 나누며 동기 한 명과 가까워졌다.",
+              "chronicle_text": "봄 축제에서 동기 및 귀빈들과 인연을 쌓았다.",
+              "effects": [
+                { "type": "relationship_change", "target": "npc_rival", "value": 2 },
+                { "type": "social_status_delta", "target": "status", "value": 1 },
+                { "type": "flag_set", "target": "met_festival_friend" }
+              ]
+            }
+          },
+          {
+            "weight": 35,
+            "max_stats": { "wis": 10 },
+            "outcome": {
+              "outcome_id": "socialize_awkward",
+              "result_text": "귀빈 앞에서 예절을 실수해 분위기가 어색해지고 체면을 구겼다.",
+              "chronicle_text": "봄 축제에서 예절 실수를 저질러 체면을 잃었다.",
+              "effects": [
+                { "type": "relationship_change", "target": "npc_rival", "value": -1 },
+                { "type": "social_status_delta", "target": "status", "value": -1 }
+              ]
+            }
+          }
+        ]
       },
       {
         "choice_id": "run_booth",
@@ -172,7 +201,34 @@
               { "type": "stat_delta", "target": "dex", "value": 0.4 }
             ]
           }
-        }
+        },
+        "outcome_variants": [
+          {
+            "weight": 55,
+            "outcome": {
+              "outcome_id": "booth_ok",
+              "result_text": "분주한 하루를 보내며 제법 두툼한 주머니를 챙겼다.",
+              "chronicle_text": "봄 축제 노점을 도우며 여비를 마련했다.",
+              "effects": [
+                { "type": "gold_delta", "target": "gold", "value": 30 },
+                { "type": "stat_delta", "target": "dex", "value": 0.4 }
+              ]
+            }
+          },
+          {
+            "weight": 35,
+            "max_stats": { "dex": 10 },
+            "outcome": {
+              "outcome_id": "booth_spill",
+              "result_text": "서두르다 물건을 쏟아 변상금을 물고 지쳐 돌아왔다.",
+              "chronicle_text": "봄 축제 노점에서 실수를 저질러 여비를 잃었다.",
+              "effects": [
+                { "type": "gold_delta", "target": "gold", "value": -20 },
+                { "type": "stat_delta", "target": "vit", "value": -0.2 }
+              ]
+            }
+          }
+        ]
       }
     ],
     "chronicle_text": "아카데미 봄 축제를 보냈다."
@@ -576,12 +632,14 @@
       "academy_phase": "graduated"
     },
     "weight": 20,
-    "deferrable": false,
+    "deferrable": true,
+    "max_defer": 1,
     "repeatable": true,
     "choices": [
       {
         "choice_id": "share_drinks",
         "label": "밤새 이야기를 나눈다",
+        "description": "관계·민첩에 따라 우정, 실언, 도난이 갈림",
         "outcomes": {
           "default": {
             "outcome_id": "reunion_warm",
@@ -592,11 +650,65 @@
               { "type": "stat_delta", "target": "wis", "value": 0.5 }
             ]
           }
-        }
+        },
+        "outcome_variants": [
+          {
+            "weight": 45,
+            "min_relationships": { "npc_rival": 2 },
+            "min_stats": { "dex": 12 },
+            "outcome": {
+              "outcome_id": "reunion_warm",
+              "result_text": "오랜만의 대화에 마음이 가벼워졌고, 동기가 여행 정보를 공유해 주었다.",
+              "chronicle_text": "옛 동기와의 재회로 소중한 우정을 다시 확인했다.",
+              "effects": [
+                { "type": "relationship_change", "target": "npc_rival", "value": 2 },
+                { "type": "stat_delta", "target": "wis", "value": 0.7 }
+              ]
+            }
+          },
+          {
+            "weight": 45,
+            "max_relationships": { "npc_rival": 1 },
+            "outcome": {
+              "outcome_id": "reunion_awkward",
+              "result_text": "관계가 서먹한 탓에 술김에 말실수를 저질렀다. 동기는 굳은 표정으로 자리를 떴다.",
+              "chronicle_text": "옛 동기와 밤새 대화하다 말실수를 해 사이가 더 멀어졌다.",
+              "effects": [
+                { "type": "relationship_change", "target": "npc_rival", "value": -2 },
+                { "type": "stat_delta", "target": "wis", "value": -0.4 }
+              ]
+            }
+          },
+          {
+            "weight": 40,
+            "max_stats": { "dex": 12 },
+            "outcome": {
+              "outcome_id": "reunion_robbed",
+              "result_text": "과음해 깜빡 잠이 들었다가 깨어나니 지갑이 통째로 사라져 있었다!",
+              "chronicle_text": "동창과의 술자리 뒤 잠든 사이 금화를 도난당했다.",
+              "effects": [
+                { "type": "gold_delta", "target": "gold", "value": -45 },
+                { "type": "stat_delta", "target": "dex", "value": -0.3 }
+              ]
+            }
+          },
+          {
+            "weight": 20,
+            "outcome": {
+              "outcome_id": "reunion_quiet",
+              "result_text": "담담하게 안부만 주고받고 조용히 각자의 길로 돌아섰다.",
+              "chronicle_text": "옛 동기와 짧게 안부를 나누고 헤어졌다.",
+              "effects": [
+                { "type": "relationship_change", "target": "npc_rival", "value": 1 }
+              ]
+            }
+          }
+        ]
       },
       {
         "choice_id": "invest_together",
         "label": "함께 소규모 거래에 투자한다",
+        "description": "성공하면 수익, 실패하면 동창 사기 피해",
         "outcomes": {
           "default": {
             "outcome_id": "reunion_trade",
@@ -607,7 +719,44 @@
               { "type": "social_status_delta", "target": "status", "value": 1 }
             ]
           }
-        }
+        },
+        "outcome_variants": [
+          {
+            "weight": 40,
+            "min_stats": { "int": 13 },
+            "outcome": {
+              "outcome_id": "reunion_trade_win",
+              "result_text": "예리하게 조건을 짚어낸 덕분에 큰 수익을 나눠 가졌다.",
+              "chronicle_text": "옛 동기와 함께한 투자에서 큰 이윤을 남겼다.",
+              "effects": [
+                { "type": "gold_delta", "target": "gold", "value": 65 },
+                { "type": "social_status_delta", "target": "status", "value": 1 }
+              ]
+            }
+          },
+          {
+            "weight": 45,
+            "outcome": {
+              "outcome_id": "reunion_scam",
+              "result_text": "동창은 변해 있었다! 다음 날 투자금을 들고 흔적도 없이 자취를 감췄다.",
+              "chronicle_text": "사기꾼이 된 옛 동창에게 속아 큰돈을 잃었다.",
+              "effects": [
+                { "type": "gold_delta", "target": "gold", "value": -65 },
+                { "type": "relationship_change", "target": "npc_rival", "value": -4 },
+                { "type": "stat_delta", "target": "wis", "value": -0.5 }
+              ]
+            }
+          },
+          {
+            "weight": 25,
+            "outcome": {
+              "outcome_id": "reunion_even",
+              "result_text": "시세가 흔들렸으나 다행히 원금은 건졌다.",
+              "chronicle_text": "옛 동기와의 투자에서 간신히 본전을 건졌다.",
+              "effects": []
+            }
+          }
+        ]
       }
     ],
     "chronicle_text": "아카데미 시절 동기와 재회했다."
@@ -771,10 +920,10 @@
           },
           "failure": {
             "outcome_id": "golem_retreat",
-            "result_text": "거대한 석권에 밀려나며 겨우 유적 밖으로 탈출했다.",
-            "chronicle_text": "유적 파수꾼 골렘에게 패배해 퇴각했다.",
+            "result_text": "거대한 석권에 짓눌려 유적 입구에 쓰러졌다.",
+            "chronicle_text": "유적 파수꾼 골렘과의 사투 끝에 목숨을 잃었다.",
             "effects": [
-              { "type": "stat_delta", "target": "vit", "value": 0.4 }
+              { "type": "death_trigger", "target": "ruin_golem_defeat" }
             ]
           }
         }
@@ -851,21 +1000,6 @@
     "deferrable": false,
     "repeatable": true,
     "choices": [
-      {
-        "choice_id": "accept_peaceful_ending",
-        "label": "소중한 인연들과 평온한 은퇴 생활을 맞이한다",
-        "description": "엔딩 [평온한 은퇴 생활] 달성 · 보관함 등록",
-        "outcomes": {
-          "default": {
-            "outcome_id": "ended_peaceful",
-            "result_text": "오랜 세월 쌓아 온 보람과 인연 속에서 더없이 평온한 여생을 맞이했다.",
-            "chronicle_text": "평온한 은퇴 생활을 맞이해 완성된 삶을 마무리했다.",
-            "effects": [
-              { "type": "ending_trigger", "target": "ending_peaceful_retirement" }
-            ]
-          }
-        }
-      },
       {
         "choice_id": "accept_retire",
         "label": "조용히 은퇴한다",
@@ -959,12 +1093,12 @@
     "title": "왕국의 수호자 서임",
     "description": "수십 년간 왕국 곳곳의 위기를 해결한 공로가 인정되어 국왕이 수호자 작위를 수여하려 한다.",
     "category": "special",
-    "year_min": 48,
+    "year_min": 50,
     "year_max": 95,
     "conditions": {
       "academy_phase": "graduated",
-      "min_social_status": 10,
-      "min_stat_sum": 70
+      "min_social_status": 14,
+      "min_stat_sum": 84
     },
     "weight": 26,
     "deferrable": true,
@@ -1005,12 +1139,12 @@
     "title": "봉인의 진실을 엮다",
     "description": "북부 유적과 금서고에서 모아 온 모든 기록이 하나의 거대한 퍼즐처럼 맞춰졌다. 이제 이 진실을 세상에 남길 때다.",
     "category": "special",
-    "year_min": 50,
+    "year_min": 52,
     "year_max": 95,
     "conditions": {
       "required_flags": ["north_ruin_explored"],
-      "min_codex_count": 8,
-      "min_stat_sum": 68
+      "min_codex_count": 14,
+      "min_stat_sum": 82
     },
     "weight": 30,
     "deferrable": true,
@@ -1051,12 +1185,13 @@
     "title": "대길드의 총수로 추대되다",
     "description": "오랜 세월 자본과 신뢰를 쌓아 올린 당신에게 왕국 상인 연합이 총수 자리를 제안했다.",
     "category": "special",
-    "year_min": 49,
+    "year_min": 52,
     "year_max": 95,
     "conditions": {
       "academy_phase": "graduated",
-      "min_gold": 220,
-      "min_social_status": 6
+      "min_gold": 360,
+      "min_social_status": 10,
+      "min_stat_sum": 78
     },
     "weight": 26,
     "deferrable": true,
@@ -1197,7 +1332,8 @@
     "year_max": 18,
     "conditions": { "academy_phase": "enrolled" },
     "weight": 24,
-    "deferrable": false,
+    "deferrable": true,
+    "max_defer": 1,
     "choices": [
       {
         "choice_id": "befriend_elena",
@@ -1608,11 +1744,11 @@
           },
           "failure": {
             "outcome_id": "ch6_pushed_back",
-            "result_text": "거센 공세에 밀려 전선에서 후퇴했다. 상처는 깊지만 목숨은 건졌다.",
-            "chronicle_text": "검은 기사에게 막혀 잠시 후퇴했다.",
+            "result_text": "검은 기사의 대검에 쓰러져 전선에서 최후를 맞이했다.",
+            "chronicle_text": "검은 기사에게 패배해 마왕의 성 앞에서 쓰러졌다.",
             "effects": [
               { "type": "codex_unlock", "target": "monster_black_knight", "meta": "monster" },
-              { "type": "stat_delta", "target": "vit", "value": 0.4 }
+              { "type": "death_trigger", "target": "black_knight_defeat" }
             ]
           }
         }
@@ -1931,13 +2067,13 @@
     "title": "인간 — 잊힌 왕가의 후손",
     "description": "에르데인 왕국의 방계 혈통을 자처하는 학자가 초대 국왕과 고대 마법사의 인연을 밝혀내자고 제안한다.",
     "category": "special",
-    "year_min": 48,
-    "year_max": 75,
+    "year_min": 50,
+    "year_max": 78,
     "conditions": {
       "races": ["human"],
       "academy_phase": "graduated",
-      "min_social_status": 8,
-      "min_stat_sum": 68
+      "min_social_status": 12,
+      "min_stat_sum": 84
     },
     "weight": 20,
     "deferrable": true,
@@ -1984,13 +2120,13 @@
     "title": "엘프 — 세계수의 기억",
     "description": "엘드리엔 숲의 세계수가 당신의 목소리에 공명한다. 뿌리 아래 봉인된 고대 마법사의 기억을 읽고 계승할지 결정해야 한다.",
     "category": "special",
-    "year_min": 48,
-    "year_max": 80,
+    "year_min": 50,
+    "year_max": 82,
     "conditions": {
       "races": ["elf"],
       "academy_phase": "graduated",
       "required_items": ["world_tree_leaf"],
-      "min_stat_sum": 68
+      "min_stat_sum": 84
     },
     "weight": 22,
     "deferrable": true,
@@ -2039,13 +2175,13 @@
     "title": "수인 — 잊힌 발톱",
     "description": "오래된 유적에서 수인 조상들이 에테르의 심장을 지키던 수호자였음을 증명하는 문장을 발견했다. 흩어진 부족들이 당신을 바라본다.",
     "category": "special",
-    "year_min": 48,
-    "year_max": 75,
+    "year_min": 50,
+    "year_max": 78,
     "conditions": {
       "races": ["beastkin"],
       "academy_phase": "graduated",
-      "min_stat_sum": 70,
-      "min_social_status": 6
+      "min_stat_sum": 86,
+      "min_social_status": 10
     },
     "weight": 22,
     "deferrable": true,
@@ -2092,12 +2228,12 @@
     "title": "떠돌이 상인 벨로스의 대형 계약",
     "description": "희귀 유물과 향신료 무역을 주름잡는 벨로스가 대륙 횡단 대상단의 공동 대표 자리를 제안했다.",
     "category": "special",
-    "year_min": 48,
-    "year_max": 78,
+    "year_min": 50,
+    "year_max": 80,
     "conditions": {
       "academy_phase": "graduated",
-      "min_gold": 200,
-      "min_social_status": 5
+      "min_gold": 360,
+      "min_social_status": 9
     },
     "weight": 22,
     "deferrable": true,
@@ -2146,12 +2282,12 @@
     "title": "마탑의 주인 — 고대 에테르의 정점",
     "description": "마법사 협회가 당신의 연구 성과를 높이 평가해 독립 마탑 건립을 허가했다.",
     "category": "special",
-    "year_min": 50,
-    "year_max": 78,
+    "year_min": 52,
+    "year_max": 80,
     "conditions": {
       "academy_phase": "graduated",
-      "min_stats": { "int": 18 },
-      "min_stat_sum": 72
+      "min_stats": { "int": 22 },
+      "min_stat_sum": 88
     },
     "weight": 20,
     "deferrable": true,
@@ -2198,12 +2334,12 @@
     "title": "검성의 전설 — 마지막 비전 대련",
     "description": "가렌 교관이 오랜 수련 끝에 왕국 최고의 검호 자리를 건 비전 대련을 청해 왔다.",
     "category": "special",
-    "year_min": 48,
-    "year_max": 72,
+    "year_min": 50,
+    "year_max": 75,
     "conditions": {
       "academy_phase": "graduated",
-      "min_stats": { "str": 18 },
-      "min_stat_sum": 72
+      "min_stats": { "str": 22 },
+      "min_stat_sum": 88
     },
     "weight": 20,
     "deferrable": true,
@@ -2250,12 +2386,12 @@
     "title": "성역의 주인 — 대성당의 부름",
     "description": "흔들리는 시대 속에서 사람들이 당신의 치유와 평온한 의지를 의지한다. 대성당의 최고 지도자 자리가 제안되었다.",
     "category": "special",
-    "year_min": 50,
-    "year_max": 80,
+    "year_min": 52,
+    "year_max": 82,
     "conditions": {
       "academy_phase": "graduated",
-      "min_stats": { "wis": 18 },
-      "min_stat_sum": 70
+      "min_stats": { "wis": 22 },
+      "min_stat_sum": 86
     },
     "weight": 19,
     "deferrable": true,
@@ -2301,12 +2437,12 @@
     "title": "베테랑 아리아와 대륙 일주 지도",
     "description": "베테랑 모험가 아리아가 당신과 함께 미지의 유적을 누빈 기록을 묶어 대륙 최고의 탐험 지도로 남기자고 제안한다.",
     "category": "special",
-    "year_min": 48,
-    "year_max": 78,
+    "year_min": 50,
+    "year_max": 80,
     "conditions": {
       "academy_phase": "graduated",
-      "min_codex_count": 10,
-      "min_stat_sum": 68
+      "min_codex_count": 16,
+      "min_stat_sum": 84
     },
     "weight": 21,
     "deferrable": true,
@@ -2512,7 +2648,8 @@
       "required_flags": ["legacy_ending_ending_eternal_chronicler"]
     },
     "weight": 18,
-    "deferrable": false,
+    "deferrable": true,
+    "max_defer": 1,
     "legacy_ending_key": "ending_eternal_chronicler",
     "choices": [
       {
@@ -2545,7 +2682,8 @@
       "required_flags": ["legacy_ending_ending_demon_slayer"]
     },
     "weight": 18,
-    "deferrable": false,
+    "deferrable": true,
+    "max_defer": 1,
     "legacy_ending_key": "ending_demon_slayer",
     "choices": [
       {
@@ -2577,7 +2715,8 @@
       "required_flags": ["legacy_ending_ending_new_demon_lord"]
     },
     "weight": 18,
-    "deferrable": false,
+    "deferrable": true,
+    "max_defer": 1,
     "legacy_ending_key": "ending_new_demon_lord",
     "choices": [
       {
@@ -2609,7 +2748,8 @@
       "required_flags": ["legacy_ending_ending_legendary_merchant"]
     },
     "weight": 18,
-    "deferrable": false,
+    "deferrable": true,
+    "max_defer": 1,
     "legacy_ending_key": "ending_legendary_merchant",
     "choices": [
       {
@@ -2640,7 +2780,8 @@
       "required_flags": ["legacy_ending_ending_creator_heir"]
     },
     "weight": 18,
-    "deferrable": false,
+    "deferrable": true,
+    "max_defer": 1,
     "legacy_ending_key": "ending_creator_heir",
     "choices": [
       {
@@ -2672,7 +2813,8 @@
       "required_flags": ["legacy_ending_ending_kingdom_guardian"]
     },
     "weight": 18,
-    "deferrable": false,
+    "deferrable": true,
+    "max_defer": 1,
     "legacy_ending_key": "ending_kingdom_guardian",
     "choices": [
       {
@@ -2923,11 +3065,12 @@
           },
           "failure": {
             "outcome_id": "morgana_fail",
-            "result_text": "냉기에 밀려 후퇴했으나 금지된 술식의 흔적을 기록했다.",
-            "chronicle_text": "모르가나의 망령에 밀려 물러났다.",
+            "result_text": "망령의 냉기에 영혼이 얼어붙어 끝내 쓰러졌다.",
+            "chronicle_text": "모르가나의 심연의 망령에게 목숨을 잃었다.",
             "effects": [
               { "type": "codex_unlock", "target": "npc_morgana", "meta": "character" },
-              { "type": "codex_unlock", "target": "monster_abyss_wraith", "meta": "monster" }
+              { "type": "codex_unlock", "target": "monster_abyss_wraith", "meta": "monster" },
+              { "type": "death_trigger", "target": "abyss_wraith_defeat" }
             ]
           }
         }
@@ -3004,7 +3147,8 @@
     "year_max": 60,
     "conditions": { "academy_phase": "graduated" },
     "weight": 12,
-    "deferrable": false,
+    "deferrable": true,
+    "max_defer": 1,
     "choices": [
       {
         "choice_id": "accept_regent_deal",
@@ -3145,11 +3289,11 @@
           },
           "failure": {
             "outcome_id": "fortress_retreat",
-            "result_text": "성벽 일부가 무너졌지만 주민들과 함께 가까스로 탈출했다.",
-            "chronicle_text": "북부 요새 함락 속에서 주민들을 이끌고 후퇴했다.",
+            "result_text": "무너지는 성벽과 함께 빙결 트롤의 일격에 쓰러졌다.",
+            "chronicle_text": "북부 요새를 지키다 빙결 트롤에게 쓰러졌다.",
             "effects": [
               { "type": "codex_unlock", "target": "monster_frost_troll", "meta": "monster" },
-              { "type": "stat_delta", "target": "vit", "value": 0.5 }
+              { "type": "death_trigger", "target": "frost_troll_defeat" }
             ]
           }
         }
@@ -3322,11 +3466,11 @@
           },
           "failure": {
             "outcome_id": "prep_retry",
-            "result_text": "치열한 전투 끝에 간신히 물러났다. 다시 전열을 가다듬어야 한다.",
-            "chronicle_text": "마왕군 사령관에게 막혀 잠시 후퇴했다.",
+            "result_text": "마왕군 사령관의 일격에 무너지며 전장에 쓰러졌다.",
+            "chronicle_text": "마왕군 사령관과의 결전에서 목숨을 잃었다.",
             "effects": [
               { "type": "codex_unlock", "target": "monster_demon_commander", "meta": "monster" },
-              { "type": "stat_delta", "target": "vit", "value": 0.5 }
+              { "type": "death_trigger", "target": "demon_commander_defeat" }
             ]
           }
         }
@@ -3353,12 +3497,12 @@
     "title": "그림자 군주의 제안",
     "description": "암시장과 정보 길드의 거물들이 대륙의 숨은 실마리를 쥔 당신을 새 지도자로 추대하려 한다.",
     "category": "special",
-    "year_min": 49,
+    "year_min": 50,
     "year_max": 80,
     "conditions": {
       "academy_phase": "graduated",
-      "min_stats": { "dex": 17 },
-      "min_stat_sum": 70
+      "min_stats": { "dex": 21 },
+      "min_stat_sum": 86
     },
     "weight": 18,
     "deferrable": true,
@@ -3404,12 +3548,12 @@
     "title": "영주의 탄생 — 하사받은 봉토",
     "description": "오랜 재산과 정치적 신망 끝에 국왕이 변경의 넓은 영지를 당신에게 맡기려 한다.",
     "category": "special",
-    "year_min": 50,
+    "year_min": 52,
     "year_max": 82,
     "conditions": {
       "academy_phase": "graduated",
-      "min_gold": 180,
-      "min_social_status": 8
+      "min_gold": 320,
+      "min_social_status": 12
     },
     "weight": 18,
     "deferrable": true,
@@ -3455,12 +3599,13 @@
     "title": "대마법사의 탄생 — 협회의 영예",
     "description": "수십 년간의 고대 마법 연구를 기려 마법사 협회가 대마법사 칭호를 수여하려 한다.",
     "category": "special",
-    "year_min": 50,
+    "year_min": 52,
     "year_max": 82,
     "conditions": {
       "academy_phase": "graduated",
-      "min_stats": { "int": 17 },
-      "min_codex_count": 10
+      "min_stats": { "int": 21 },
+      "min_codex_count": 16,
+      "min_stat_sum": 86
     },
     "weight": 18,
     "deferrable": true,
@@ -3564,13 +3709,14 @@
   {
     "event_id": "EVT_DAILY_VILLAGE_FESTIVAL_068",
     "title": "마을 축제",
-    "description": "풍년을 축하하는 마을 축제가 열렸다. 웃음과 음악 속에서 소중한 인연을 만날 수 있다.",
+    "description": "풍년을 축하하는 마을 축제가 열렸다. 웃음과 음악 속에서 소중한 인연을 만날 수도 있지만 소란이 일어날 수도 있다.",
     "category": "daily",
     "year_min": 19,
     "year_max": 70,
     "conditions": {},
     "weight": 18,
-    "deferrable": false,
+    "deferrable": true,
+    "max_defer": 1,
     "repeatable": true,
     "choices": [
       {
@@ -3584,6 +3730,59 @@
             "effects": [
               { "type": "stat_delta", "target": "wis", "value": 0.7 },
               { "type": "social_status_delta", "target": "status", "value": 1 }
+            ]
+          }
+        },
+        "outcome_variants": [
+          {
+            "weight": 55,
+            "outcome": {
+              "outcome_id": "festival_ok",
+              "result_text": "오랜만의 평온한 밤이 마음을 든든하게 채워 주었다.",
+              "chronicle_text": "마을 축제에서 이웃들과 웃으며 기력을 되찾았다.",
+              "effects": [
+                { "type": "stat_delta", "target": "wis", "value": 0.7 },
+                { "type": "social_status_delta", "target": "status", "value": 1 }
+              ]
+            }
+          },
+          {
+            "weight": 35,
+            "max_stats": { "dex": 13 },
+            "outcome": {
+              "outcome_id": "festival_pickpocket",
+              "result_text": "인파 속에서 춤을 구경하다가 주머니의 금화를 털렸다!",
+              "chronicle_text": "마을 축제 인파 속에서 소매치기를 당했다.",
+              "effects": [
+                { "type": "gold_delta", "target": "gold", "value": -30 }
+              ]
+            }
+          },
+          {
+            "weight": 25,
+            "max_stats": { "wis": 13 },
+            "outcome": {
+              "outcome_id": "festival_brawl",
+              "result_text": "취객과의 사소한 말다툼이 번져 체력과 체면을 잃었다.",
+              "chronicle_text": "마을 축제에서 시비에 휘말려 기운을 소모했다.",
+              "effects": [
+                { "type": "stat_delta", "target": "vit", "value": -0.3 },
+                { "type": "social_status_delta", "target": "status", "value": -1 }
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "choice_id": "watch_quietly",
+        "label": "멀리서 조용히 구경만 한다",
+        "outcomes": {
+          "default": {
+            "outcome_id": "festival_quiet",
+            "result_text": "소란 없이 불빛을 바라보며 조용한 휴식을 취했다.",
+            "chronicle_text": "마을 축제를 멀리서 지켜보며 조용히 쉬었다.",
+            "effects": [
+              { "type": "stat_delta", "target": "wis", "value": 0.3 }
             ]
           }
         }
@@ -3625,18 +3824,20 @@
   {
     "event_id": "EVT_DAILY_LOST_CHILD_070",
     "title": "길 잃은 아이",
-    "description": "안개 낀 숲 초입에서 울고 있는 아이를 발견했다. 마을까지 무사히 데려다줄 수 있다.",
+    "description": "안개 낀 숲 초입에서 울고 있는 아이를 발견했다. 진짜 길을 잃은 것일까, 아니면 낯선 함정일까?",
     "category": "daily",
     "year_min": 19,
     "year_max": 65,
     "conditions": {},
-    "weight": 14,
-    "deferrable": false,
+    "weight": 15,
+    "deferrable": true,
+    "max_defer": 1,
     "repeatable": true,
     "choices": [
       {
         "choice_id": "guide_child",
-        "label": "아이를 안전하게 가족 품으로 데려다준다",
+        "label": "직접 집까지 데려다준다",
+        "description": "선행이지만 사기꾼 함정이나 소매치기 위험도 있음",
         "outcomes": {
           "default": {
             "outcome_id": "child_saved",
@@ -3647,26 +3848,97 @@
               { "type": "gold_delta", "target": "gold", "value": 20 }
             ]
           }
+        },
+        "outcome_variants": [
+          {
+            "weight": 45,
+            "outcome": {
+              "outcome_id": "child_saved",
+              "result_text": "마을 사람들이 깊이 감사하며 작은 답례를 건넸다.",
+              "chronicle_text": "길 잃은 아이를 구해 마을 사람들의 신망을 얻었다.",
+              "effects": [
+                { "type": "social_status_delta", "target": "status", "value": 2 },
+                { "type": "gold_delta", "target": "gold", "value": 20 }
+              ]
+            }
+          },
+          {
+            "weight": 35,
+            "outcome": {
+              "outcome_id": "child_scam_ambush",
+              "result_text": "골목 안쪽으로 들어서자 아이가 웃으며 뒤로 물러났다! 사기꾼 일당의 함정에 걸려 돈과 기운을 빼앗겼다!",
+              "chronicle_text": "길 잃은 아이인 척한 사기꾼에게 속아 돈과 체력을 잃었다.",
+              "effects": [
+                { "type": "gold_delta", "target": "gold", "value": -40 },
+                { "type": "stat_delta", "target": "vit", "value": -0.4 },
+                { "type": "stat_delta", "target": "wis", "value": -0.3 }
+              ]
+            }
+          },
+          {
+            "weight": 30,
+            "max_stats": { "dex": 14 },
+            "outcome": {
+              "outcome_id": "child_pickpocket",
+              "result_text": "안심하고 아이를 달래던 사이, 아이가 품속의 금화 주머니를 낚아채 달아났다!",
+              "chronicle_text": "길 잃은 아이를 도우려다 소매치기를 당했다.",
+              "effects": [
+                { "type": "gold_delta", "target": "gold", "value": -28 },
+                { "type": "stat_delta", "target": "dex", "value": -0.3 }
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "choice_id": "hand_to_guard",
+        "label": "가까운 경비병에게 인계한다",
+        "description": "안전한 선택",
+        "outcomes": {
+          "default": {
+            "outcome_id": "child_guard",
+            "result_text": "신중한 대응 덕분에 괜한 위험을 피하고 가볍게 자리를 떴다.",
+            "chronicle_text": "길 잃은 아이를 경비병에게 안전하게 인계했다.",
+            "effects": [
+              { "type": "social_status_delta", "target": "status", "value": 1 }
+            ]
+          }
+        }
+      },
+      {
+        "choice_id": "ignore_child",
+        "label": "무시하고 지나간다",
+        "outcomes": {
+          "default": {
+            "outcome_id": "child_ignored",
+            "result_text": "위험은 피했으나 찜찜한 기분이 잠시 남았다.",
+            "chronicle_text": "길 잃은 아이를 외면하고 발걸음을 옮겼다.",
+            "effects": [
+              { "type": "social_status_delta", "target": "status", "value": -1 }
+            ]
+          }
         }
       }
     ],
-    "chronicle_text": "길 잃은 아이를 도왔다."
+    "chronicle_text": "길 잃은 아이와 마주쳤다."
   },
   {
     "event_id": "EVT_DAILY_MERCHANT_DEAL_071",
     "title": "상인의 은밀한 제안",
-    "description": "시장 골목의 상인이 희귀 향신료와 보석 중개 거래를 제안했다.",
+    "description": "시장 골목의 상인이 희귀 중개 거래를 제안하는 한편, 생명 회복약과 불사의 약초도 판매하고 있다.",
     "category": "daily",
     "year_min": 19,
     "year_max": 68,
     "conditions": {},
-    "weight": 18,
-    "deferrable": false,
+    "weight": 20,
+    "deferrable": true,
+    "max_defer": 1,
     "repeatable": true,
     "choices": [
       {
         "choice_id": "broker_deal",
         "label": "거래를 중개해 수수료를 얻는다",
+        "description": "수익 기회 또는 위조품 사기 위험",
         "outcomes": {
           "default": {
             "outcome_id": "deal_ok",
@@ -3675,6 +3947,69 @@
             "effects": [
               { "type": "gold_delta", "target": "gold", "value": 55 },
               { "type": "stat_delta", "target": "dex", "value": 0.4 }
+            ]
+          }
+        },
+        "outcome_variants": [
+          {
+            "weight": 50,
+            "min_stats": { "int": 13 },
+            "outcome": {
+              "outcome_id": "deal_win",
+              "result_text": "눈썰미 있게 물건을 감별해 쏠쏠한 이윤을 남겼다.",
+              "chronicle_text": "상인의 중개 거래를 성공시켜 큰돈을 벌었다.",
+              "effects": [
+                { "type": "gold_delta", "target": "gold", "value": 55 },
+                { "type": "stat_delta", "target": "dex", "value": 0.4 }
+              ]
+            }
+          },
+          {
+            "weight": 45,
+            "outcome": {
+              "outcome_id": "deal_fake",
+              "result_text": "위조품 거래에 휘말려 위약금을 물고 평판까지 깎였다!",
+              "chronicle_text": "상인의 사기 거래에 걸려들어 금화와 신뢰를 잃었다.",
+              "effects": [
+                { "type": "gold_delta", "target": "gold", "value": -45 },
+                { "type": "social_status_delta", "target": "status", "value": -1 }
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "choice_id": "buy_healing_potion",
+        "label": "생명 회복약을 구매한다 (40골드)",
+        "description": "전투 사망 위기 시 자동 사용 · 최대 HP 50% 회복",
+        "min_gold": 40,
+        "outcomes": {
+          "default": {
+            "outcome_id": "bought_potion",
+            "result_text": "붉게 빛나는 생명 회복약을 챙겼다. 위험한 순간 목숨을 구해줄 것이다.",
+            "chronicle_text": "상인에게서 생명 회복약을 구매했다.",
+            "effects": [
+              { "type": "gold_delta", "target": "gold", "value": -40 },
+              { "type": "item_add", "target": "healing_potion" },
+              { "type": "codex_unlock", "target": "item_healing_potion", "meta": "item" }
+            ]
+          }
+        }
+      },
+      {
+        "choice_id": "buy_immortal_herb",
+        "label": "불사의 약초를 구매한다 (90골드)",
+        "description": "전투 사망 위기 시 자동 사용 · 최대 HP 75% 회복",
+        "min_gold": 90,
+        "outcomes": {
+          "default": {
+            "outcome_id": "bought_herb",
+            "result_text": "은빛 이슬이 맺힌 불사의 약초를 품에 넣었다.",
+            "chronicle_text": "상인에게서 귀한 불사의 약초를 구매했다.",
+            "effects": [
+              { "type": "gold_delta", "target": "gold", "value": -90 },
+              { "type": "item_add", "target": "immortal_herb" },
+              { "type": "codex_unlock", "target": "item_immortal_herb", "meta": "item" }
             ]
           }
         }
@@ -3827,10 +4162,11 @@
           },
           "failure": {
             "outcome_id": "wyvern_lost",
-            "result_text": "거센 날갯짓에 밀려났지만 희귀 마물의 모습을 도감에 남겼다.",
-            "chronicle_text": "심연 와이번과 맞섰다가 후퇴했다.",
+            "result_text": "심연 와이번의 검은 브레스에 휩쓸려 쓰러졌다.",
+            "chronicle_text": "심연 와이번과의 전투 끝에 전사했다.",
             "effects": [
-              { "type": "codex_unlock", "target": "monster_abyss_wyvern", "meta": "monster" }
+              { "type": "codex_unlock", "target": "monster_abyss_wyvern", "meta": "monster" },
+              { "type": "death_trigger", "target": "abyss_wyvern_defeat" }
             ]
           }
         }
@@ -3847,7 +4183,8 @@
     "year_max": 68,
     "conditions": { "academy_phase": "graduated" },
     "weight": 15,
-    "deferrable": false,
+    "deferrable": true,
+    "max_defer": 1,
     "choices": [
       {
         "choice_id": "keep_promise",
@@ -3877,7 +4214,8 @@
     "year_max": 50,
     "conditions": { "required_flags": ["legacy_ending_ending_elf_heir"] },
     "weight": 15,
-    "deferrable": false,
+    "deferrable": true,
+    "max_defer": 1,
     "legacy_ending_key": "ending_elf_heir",
     "choices": [
       {
@@ -3906,7 +4244,8 @@
     "year_max": 50,
     "conditions": { "required_flags": ["legacy_ending_ending_beast_chieftain"] },
     "weight": 15,
-    "deferrable": false,
+    "deferrable": true,
+    "max_defer": 1,
     "legacy_ending_key": "ending_beast_chieftain",
     "choices": [
       {
@@ -3935,7 +4274,8 @@
     "year_max": 50,
     "conditions": { "required_flags": ["legacy_ending_ending_demon_redeemed"] },
     "weight": 15,
-    "deferrable": false,
+    "deferrable": true,
+    "max_defer": 1,
     "legacy_ending_key": "ending_demon_redeemed",
     "choices": [
       {
@@ -3965,7 +4305,8 @@
     "year_max": 50,
     "conditions": { "required_flags": ["legacy_ending_ending_demon_pact"] },
     "weight": 15,
-    "deferrable": false,
+    "deferrable": true,
+    "max_defer": 1,
     "legacy_ending_key": "ending_demon_pact",
     "choices": [
       {
@@ -3995,7 +4336,8 @@
     "year_max": 50,
     "conditions": { "required_flags": ["legacy_ending_ending_lost_era_restorer"] },
     "weight": 15,
-    "deferrable": false,
+    "deferrable": true,
+    "max_defer": 1,
     "legacy_ending_key": "ending_lost_era_restorer",
     "choices": [
       {
@@ -4024,7 +4366,8 @@
     "year_max": 50,
     "conditions": { "required_flags": ["legacy_ending_ending_final_hero"] },
     "weight": 15,
-    "deferrable": false,
+    "deferrable": true,
+    "max_defer": 1,
     "legacy_ending_key": "ending_final_hero",
     "choices": [
       {
@@ -4044,5 +4387,116 @@
       }
     ],
     "chronicle_text": "최후의 영웅 추모비를 지나쳤다."
+  },
+  {
+    "event_id": "EVT_DAILY_SHOP_083",
+    "title": "떠돌이 약방과 상점",
+    "description": "위험한 여정에 대비할 수 있는 회복 물품을 파는 약초상이 길목에 천막을 쳤다. 체력 아이템을 지니면 전투 사망 위기 시 자동으로 사용되어 한 번 살아난다.",
+    "category": "daily",
+    "year_min": 16,
+    "year_max": 80,
+    "conditions": {},
+    "weight": 18,
+    "deferrable": true,
+    "max_defer": 1,
+    "repeatable": true,
+    "choices": [
+      {
+        "choice_id": "shop_buy_potion",
+        "label": "생명 회복약 구매 (40골드)",
+        "description": "전투 사망 위기 시 자동 부활 · 최대 HP 50% 회복",
+        "min_gold": 40,
+        "outcomes": {
+          "default": {
+            "outcome_id": "shop_potion_ok",
+            "result_text": "생명 회복약을 구입해 허리춤에 단단히 챙겼다.",
+            "chronicle_text": "떠돌이 약방에서 생명 회복약을 구매했다.",
+            "effects": [
+              { "type": "gold_delta", "target": "gold", "value": -40 },
+              { "type": "item_add", "target": "healing_potion" },
+              { "type": "codex_unlock", "target": "item_healing_potion", "meta": "item" }
+            ]
+          }
+        }
+      },
+      {
+        "choice_id": "shop_buy_herb",
+        "label": "불사의 약초 구매 (90골드)",
+        "description": "전투 사망 위기 시 자동 부활 · 최대 HP 75% 회복",
+        "min_gold": 90,
+        "outcomes": {
+          "default": {
+            "outcome_id": "shop_herb_ok",
+            "result_text": "귀한 불사의 약초를 손에 넣었다. 치명적인 전투를 한 번 버텨낼 수 있다.",
+            "chronicle_text": "떠돌이 약방에서 불사의 약초를 구매했다.",
+            "effects": [
+              { "type": "gold_delta", "target": "gold", "value": -90 },
+              { "type": "item_add", "target": "immortal_herb" },
+              { "type": "codex_unlock", "target": "item_immortal_herb", "meta": "item" }
+            ]
+          }
+        }
+      },
+      {
+        "choice_id": "shop_leave",
+        "label": "구경만 하고 지나간다",
+        "outcomes": {
+          "default": {
+            "outcome_id": "shop_left",
+            "result_text": "약초상에게 가볍게 인사하고 발걸음을 옮겼다.",
+            "chronicle_text": "떠돌이 약방을 그냥 지나쳤다.",
+            "effects": []
+          }
+        }
+      }
+    ],
+    "chronicle_text": "떠돌이 약방과 상점을 만났다."
+  },
+  {
+    "event_id": "EVT_ENDING_PEACEFUL_084",
+    "title": "평온한 은퇴의 결실",
+    "description": "오랜 세월 쌓아 온 재산과 인연 덕분에 아무런 후회 없이 평온한 노후를 맞이할 준비가 끝났다.",
+    "category": "special",
+    "year_min": 60,
+    "year_max": 95,
+    "conditions": {
+      "academy_phase": "graduated",
+      "min_gold": 280,
+      "min_social_status": 8,
+      "min_stat_sum": 76
+    },
+    "weight": 18,
+    "deferrable": true,
+    "max_defer": 3,
+    "choices": [
+      {
+        "choice_id": "finish_peacefully",
+        "label": "소중한 인연들과 평온한 여생을 맞이한다",
+        "description": "엔딩 [평온한 은퇴 생활] 달성 · 보관함 등록",
+        "outcomes": {
+          "default": {
+            "outcome_id": "ended_peaceful_full",
+            "result_text": "오랜 세월을 성실히 살아낸 당신은 따뜻한 미소 속에 평온한 여생을 맞이했다.",
+            "chronicle_text": "평온한 은퇴 생활을 맞이해 완성된 삶을 마무리했다.",
+            "effects": [
+              { "type": "ending_trigger", "target": "ending_peaceful_retirement" }
+            ]
+          }
+        }
+      },
+      {
+        "choice_id": "delay_peaceful",
+        "label": "조금 더 여정을 이어간다",
+        "outcomes": {
+          "default": {
+            "outcome_id": "peaceful_wait",
+            "result_text": "아직 걷고 싶은 길이 남아 다시 신발 끈을 묶었다.",
+            "chronicle_text": "평온한 은퇴를 잠시 미루었다.",
+            "effects": []
+          }
+        }
+      }
+    ],
+    "chronicle_text": "평온한 은퇴를 고민할 나이가 되었다."
   }
 ]

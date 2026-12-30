@@ -9,9 +9,9 @@ import '../../domain/models/stats.dart';
 import '../../domain/services/reincarnation_service.dart';
 import '../../domain/services/reincarnation_tips.dart';
 
-/// 환생 특전 선택 화면 (구상안 12장, 14.2).
+/// 환생(누적 로그라이크 강화) 선택 화면.
 ///
-/// 환생 특전은 다음 새 인생 1회에만 적용되며 영구 중첩되지 않는다.
+/// 환생을 반복할수록 선택한 능력치와 최대 HP가 계정에 영구 누적된다.
 class ReincarnationScreen extends StatefulWidget {
   const ReincarnationScreen({
     super.key,
@@ -127,27 +127,23 @@ class _ReincarnationScreenState extends State<ReincarnationScreen> {
                                       ),
                                     ),
                                     const SizedBox(height: 6),
-                                    const Text(
-                                      '환생 특전은 다음 새 인생 1회에만 적용되며, 이전 환생 보너스와 영구 중첩되지 않습니다.',
-                                      style: TextStyle(
+                                    Text(
+                                      '환생을 반복할수록 선택한 능력치가 +${GameConfig.reincarnationStatBonus.toStringAsFixed(1)}씩 영구 누적되며(능력치당 최대 +${GameConfig.reincarnationStatCap.toStringAsFixed(1)}), 최대 HP도 환생 레벨당 +${GameConfig.reincarnationHpBonusPerLevel}씩 영구 상승합니다.',
+                                      style: const TextStyle(
                                         fontSize: 13,
                                         color: Color(0xFFD4C9B5),
                                         height: 1.4,
                                       ),
                                     ),
-                                    if (account.activeReincarnationBonus !=
-                                        null) ...[
-                                      const SizedBox(height: 6),
-                                      Text(
-                                        '현재 예약된 특전: ${account.activeReincarnationBonus!.selectedBonusStat.label} '
-                                        '+${account.activeReincarnationBonus!.bonusValue.toStringAsFixed(1)} '
-                                        '(새 선택 시 교체됨)',
-                                        style: const TextStyle(
-                                          fontSize: 12,
-                                          color: Color(0xFFD97757),
-                                        ),
+                                    const SizedBox(height: 8),
+                                    Text(
+                                      '현재 누적 강화: ${_service.describePermanentBonuses(account)}',
+                                      style: const TextStyle(
+                                        fontSize: 12,
+                                        color: Color(0xFF8CC59A),
+                                        fontWeight: FontWeight.w600,
                                       ),
-                                    ],
+                                    ),
                                     if (account.hasPendingTopGraduatePerk) ...[
                                       const SizedBox(height: 6),
                                       const Text(
@@ -163,7 +159,7 @@ class _ReincarnationScreenState extends State<ReincarnationScreen> {
                               ),
                               const SizedBox(height: 18),
                               const Text(
-                                '다음 인생에 부여할 능력치 1개를 선택하세요',
+                                '영구 누적 강화할 능력치 1개를 선택하세요',
                                 style: TextStyle(
                                   fontSize: 18,
                                   fontWeight: FontWeight.bold,
@@ -172,7 +168,7 @@ class _ReincarnationScreenState extends State<ReincarnationScreen> {
                               ),
                               const SizedBox(height: 4),
                               Text(
-                                '선택한 능력치 +${GameConfig.reincarnationStatBonus.toStringAsFixed(1)} (테스트 제안값)',
+                                '선택한 능력치 +${GameConfig.reincarnationStatBonus.toStringAsFixed(1)} 영구 누적 · 최대 HP +${GameConfig.reincarnationHpBonusPerLevel}',
                                 style: const TextStyle(
                                   fontSize: 12,
                                   color: Color(0xFFB9B2A5),
@@ -181,6 +177,15 @@ class _ReincarnationScreenState extends State<ReincarnationScreen> {
                               const SizedBox(height: 12),
                               ...StatType.values.map((stat) {
                                 final isSelected = _selectedStat == stat;
+                                final currentPermanent =
+                                    account.permanentStatBonuses[stat] ?? 0.0;
+                                final nextPermanent =
+                                    (currentPermanent +
+                                            GameConfig.reincarnationStatBonus)
+                                        .clamp(
+                                          0.0,
+                                          GameConfig.reincarnationStatCap,
+                                        );
                                 return Padding(
                                   padding: const EdgeInsets.only(bottom: 10),
                                   child: Material(
@@ -225,7 +230,7 @@ class _ReincarnationScreenState extends State<ReincarnationScreen> {
                                                   ),
                                                   const SizedBox(height: 2),
                                                   Text(
-                                                    stat.description,
+                                                    '현재 누적 +${currentPermanent.toStringAsFixed(1)} → 강화 후 +${nextPermanent.toStringAsFixed(1)}  ·  ${stat.description}',
                                                     style: const TextStyle(
                                                       fontSize: 12,
                                                       color: Color(0xFFB9B2A5),

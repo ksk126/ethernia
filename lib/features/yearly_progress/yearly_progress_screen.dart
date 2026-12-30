@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import '../../app/router.dart';
 import '../../data/repositories/local/content_repository.dart';
 import '../../data/repositories/local/local_save_repository.dart';
+import '../../domain/config/game_config.dart';
 import '../../domain/models/account_progress.dart';
 import '../../domain/models/character.dart';
 import '../../domain/models/event_definition.dart';
@@ -12,6 +13,7 @@ import '../../domain/models/stats.dart';
 import '../../domain/services/battle_resolver.dart';
 import '../../domain/services/codex_service.dart';
 import '../../domain/services/event_resolver.dart';
+import '../../domain/services/reincarnation_service.dart';
 import '../../domain/services/reincarnation_tips.dart';
 import '../../domain/services/run_ending_service.dart';
 import '../../domain/services/yearly_progression_service.dart';
@@ -41,6 +43,8 @@ class YearlyProgressScreen extends StatefulWidget {
 class _YearlyProgressScreenState extends State<YearlyProgressScreen> {
   static const CodexService _codexService = CodexService();
   static const RunEndingService _runEndingService = RunEndingService();
+  static const ReincarnationService _reincarnationService =
+      ReincarnationService();
 
   late final SaveRepository _saveRepository;
   late final ContentRepository _contentRepository;
@@ -132,6 +136,9 @@ class _YearlyProgressScreenState extends State<YearlyProgressScreen> {
         content: content,
         resolver: _eventResolver,
         battleResolver: _battleResolver,
+        bonusMaxHp: _account == null
+            ? 0
+            : _reincarnationService.permanentHpBonusFor(_account!),
         legacyName: legacyName,
         onResolveChoice: (choice, {battleResult}) async {
           final isEscaped =
@@ -139,9 +146,20 @@ class _YearlyProgressScreenState extends State<YearlyProgressScreen> {
               battleResult.outcome == BattleOutcomeType.escaped;
 
           Character workingCharacter = character;
-          if (battleResult != null && battleResult.goldReward > 0) {
+          if (battleResult != null) {
+            var updatedInventory = workingCharacter.inventory;
+            if (battleResult.consumedReviveItems.isNotEmpty) {
+              updatedInventory = List<String>.from(updatedInventory);
+              for (final consumedId in battleResult.consumedReviveItems) {
+                final removeIdx = updatedInventory.indexOf(consumedId);
+                if (removeIdx >= 0) {
+                  updatedInventory.removeAt(removeIdx);
+                }
+              }
+            }
             workingCharacter = workingCharacter.copyWith(
               gold: workingCharacter.gold + battleResult.goldReward,
+              inventory: updatedInventory,
             );
           }
 
@@ -448,7 +466,9 @@ class _YearlyProgressScreenState extends State<YearlyProgressScreen> {
               Text('특성: $traitNames'),
               Text('골드: ${character.gold} · 사회적 지위: ${character.socialStatus}'),
               if (character.inventory.isNotEmpty)
-                Text('소지품: ${character.inventory.join(', ')}'),
+                Text(
+                  '소지품: ${character.inventory.map((id) => GameConfig.reviveItemLabels[id] ?? id).join(', ')}',
+                ),
               const Divider(height: 20, color: Colors.white12),
               ...StatType.values.map((stat) {
                 final isMain = character.isMainStat(stat);
@@ -1034,6 +1054,7 @@ class _EventDetailSheet extends StatefulWidget {
     required this.battleResolver,
     required this.onResolveChoice,
     required this.onDefer,
+    this.bonusMaxHp = 0,
     this.legacyName,
   });
 
@@ -1043,6 +1064,7 @@ class _EventDetailSheet extends StatefulWidget {
   final GameContentBundle content;
   final EventResolver resolver;
   final BattleResolver battleResolver;
+  final int bonusMaxHp;
   final String? legacyName;
   final Future<EventResolutionResult> Function(
     EventChoice choice, {
@@ -1123,6 +1145,15 @@ class _EventDetailSheetState extends State<_EventDetailSheet> {
           'HP ${monster.hp.round()} · 공격 ${monster.attack.round()} · 방어 ${monster.defense.round()} · 속도 ${monster.speed.round()}',
           style: const TextStyle(fontSize: 12, color: Color(0xFFB99B61)),
         ),
+        if (widget.character.inventory.any(
+          GameConfig.reviveItemHealRatios.containsKey,
+        )) ...[
+          const SizedBox(height: 6),
+          Text(
+            '자동 부활 소지: ${widget.character.inventory.where(GameConfig.reviveItemHealRatios.containsKey).map((id) => GameConfig.reviveItemLabels[id] ?? id).join(', ')}',
+            style: const TextStyle(fontSize: 12, color: Color(0xFF8CC59A)),
+          ),
+        ],
         const SizedBox(height: 12),
         Material(
           color: const Color(0xFF1E2233),
@@ -1169,6 +1200,7 @@ class _EventDetailSheetState extends State<_EventDetailSheet> {
                           character: widget.character,
                           monster: monster,
                           stance: stance,
+                          bonusMaxHp: widget.bonusMaxHp,
                         );
                         final result = await widget.onResolveChoice(
                           choice,
@@ -1278,8 +1310,15 @@ class _EventDetailSheetState extends State<_EventDetailSheet> {
           final monster = choice.monsterId == null
               ? null
               : widget.content.findMonster(choice.monsterId!);
+          final lacksGold =
+              choice.minGold != null && widget.character.gold < choice.minGold!;
           String? chanceHint;
-          if (monster != null) {
+          Color hintColor = const Color(0xFFB99B61);
+          if (lacksGold) {
+            chanceHint =
+                '골드 부족 (필요: ${choice.minGold}G · 보유: ${widget.character.gold}G)';
+            hintColor = const Color(0xFFD97757);
+          } else if (monster != null) {
             chanceHint = '자동 전투 · 상대: ${monster.name}';
           } else if (choice.check != null && choice.failureOutcome != null) {
             final pct =
@@ -1294,11 +1333,13 @@ class _EventDetailSheetState extends State<_EventDetailSheet> {
           return Padding(
             padding: const EdgeInsets.only(bottom: 10),
             child: Material(
-              color: const Color(0xFF212538),
+              color: lacksGold
+                  ? const Color(0xFF151722)
+                  : const Color(0xFF212538),
               borderRadius: BorderRadius.circular(12),
               child: InkWell(
                 borderRadius: BorderRadius.circular(12),
-                onTap: _isWorking
+                onTap: (_isWorking || lacksGold)
                     ? null
                     : () async {
                         if (monster != null) {
@@ -1321,17 +1362,23 @@ class _EventDetailSheetState extends State<_EventDetailSheet> {
                   padding: const EdgeInsets.all(14),
                   decoration: BoxDecoration(
                     borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: const Color(0xFF6B5D41)),
+                    border: Border.all(
+                      color: lacksGold
+                          ? Colors.white12
+                          : const Color(0xFF6B5D41),
+                    ),
                   ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
                         choice.label,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 15,
                           fontWeight: FontWeight.bold,
-                          color: Color(0xFFE8DCC3),
+                          color: lacksGold
+                              ? Colors.white38
+                              : const Color(0xFFE8DCC3),
                         ),
                       ),
                       if (choice.description != null &&
@@ -1339,9 +1386,11 @@ class _EventDetailSheetState extends State<_EventDetailSheet> {
                         const SizedBox(height: 4),
                         Text(
                           choice.description!,
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 12,
-                            color: Color(0xFFB9B2A5),
+                            color: lacksGold
+                                ? Colors.white24
+                                : const Color(0xFFB9B2A5),
                           ),
                         ),
                       ],
@@ -1349,9 +1398,9 @@ class _EventDetailSheetState extends State<_EventDetailSheet> {
                         const SizedBox(height: 4),
                         Text(
                           chanceHint,
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 12,
-                            color: Color(0xFFB99B61),
+                            color: hintColor,
                           ),
                         ),
                       ],
@@ -1463,6 +1512,22 @@ class _EventDetailSheetState extends State<_EventDetailSheet> {
               },
             ),
           ),
+          if (battle.consumedReviveItems.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 6,
+              runSpacing: 4,
+              children: battle.consumedReviveItems
+                  .map(
+                    (id) => _TagChip(
+                      label:
+                          '자동 부활 아이템 사용: ${GameConfig.reviveItemLabels[id] ?? id}',
+                      color: const Color(0xFF8CE99A),
+                    ),
+                  )
+                  .toList(),
+            ),
+          ],
           if (battle.goldReward > 0) ...[
             const SizedBox(height: 8),
             _TagChip(

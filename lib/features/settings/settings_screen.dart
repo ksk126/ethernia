@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 
 import '../../data/repositories/local/local_save_repository.dart';
 import '../../domain/models/account_progress.dart';
+import '../../domain/services/reincarnation_service.dart';
 
 /// 설정 및 로컬 저장 백업(JSON 내보내기/가져오기) 화면 (구상안 14.2, 16.3).
 class SettingsScreen extends StatefulWidget {
@@ -205,6 +206,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
                             Text('보관함 캐릭터: ${account.archive.length}명'),
                             Text('도감 발견 항목: ${account.codex.length}건'),
                             Text('보유 환생 재화: ${account.reincarnationCurrency}'),
+                            Text(
+                              '환생 누적 강화: ${const ReincarnationService().describePermanentBonuses(account)}',
+                            ),
                           ],
                         ),
                       ),

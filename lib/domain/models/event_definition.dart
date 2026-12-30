@@ -220,17 +220,94 @@ class EventOutcome {
   final List<String> followUpEventIds;
 }
 
+/// 능력치·관계·플래그 조건에 따라 같은 선택지에서 갈라지는 다중 결과 항목.
+class ConditionalOutcome {
+  ConditionalOutcome({
+    required this.outcome,
+    this.weight = 10,
+    Map<StatType, double> minStats = const {},
+    Map<StatType, double> maxStats = const {},
+    Map<String, int> minRelationships = const {},
+    Map<String, int> maxRelationships = const {},
+    List<String> requiredFlags = const [],
+    List<String> excludedFlags = const [],
+  }) : minStats = Map.unmodifiable(minStats),
+       maxStats = Map.unmodifiable(maxStats),
+       minRelationships = Map.unmodifiable(minRelationships),
+       maxRelationships = Map.unmodifiable(maxRelationships),
+       requiredFlags = List.unmodifiable(requiredFlags),
+       excludedFlags = List.unmodifiable(excludedFlags);
+
+  factory ConditionalOutcome.fromJson(Map<String, dynamic> json) {
+    final rawMinStats = json['min_stats'] as Map<String, dynamic>? ?? const {};
+    final rawMaxStats = json['max_stats'] as Map<String, dynamic>? ?? const {};
+    final rawMinRels =
+        json['min_relationships'] as Map<String, dynamic>? ?? const {};
+    final rawMaxRels =
+        json['max_relationships'] as Map<String, dynamic>? ?? const {};
+    return ConditionalOutcome(
+      outcome: EventOutcome.fromJson(
+        Map<String, dynamic>.from(json['outcome'] as Map),
+      ),
+      weight: (json['weight'] as num?)?.toInt() ?? 10,
+      minStats: rawMinStats.map(
+        (k, v) => MapEntry(StatType.fromId(k), (v as num).toDouble()),
+      ),
+      maxStats: rawMaxStats.map(
+        (k, v) => MapEntry(StatType.fromId(k), (v as num).toDouble()),
+      ),
+      minRelationships: rawMinRels.map(
+        (k, v) => MapEntry(k, (v as num).toInt()),
+      ),
+      maxRelationships: rawMaxRels.map(
+        (k, v) => MapEntry(k, (v as num).toInt()),
+      ),
+      requiredFlags: _stringList(json['required_flags']),
+      excludedFlags: _stringList(json['excluded_flags']),
+    );
+  }
+
+  final EventOutcome outcome;
+  final int weight;
+  final Map<StatType, double> minStats;
+  final Map<StatType, double> maxStats;
+  final Map<String, int> minRelationships;
+  final Map<String, int> maxRelationships;
+  final List<String> requiredFlags;
+  final List<String> excludedFlags;
+
+  bool matches(Character character) {
+    for (final entry in minStats.entries) {
+      if (character.stats.getValue(entry.key) < entry.value) return false;
+    }
+    for (final entry in maxStats.entries) {
+      if (character.stats.getValue(entry.key) > entry.value) return false;
+    }
+    for (final entry in minRelationships.entries) {
+      if ((character.relationships[entry.key] ?? 0) < entry.value) return false;
+    }
+    for (final entry in maxRelationships.entries) {
+      if ((character.relationships[entry.key] ?? 0) > entry.value) return false;
+    }
+    if (!requiredFlags.every(character.flags.contains)) return false;
+    if (excludedFlags.any(character.flags.contains)) return false;
+    return true;
+  }
+}
+
 /// 이벤트 선택지 정의.
 class EventChoice {
-  const EventChoice({
+  EventChoice({
     required this.choiceId,
     required this.label,
     this.description,
     this.check,
     this.monsterId,
+    this.minGold,
     required this.successOutcome,
     this.failureOutcome,
-  });
+    List<ConditionalOutcome> outcomeVariants = const [],
+  }) : outcomeVariants = List.unmodifiable(outcomeVariants);
 
   factory EventChoice.fromJson(Map<String, dynamic> json) {
     final rawCheck = json['checks'] as Map<String, dynamic>?;
@@ -239,16 +316,25 @@ class EventChoice {
       (rawOutcomes['success'] ?? rawOutcomes['default']) as Map,
     );
     final rawFailure = rawOutcomes['failure'];
+    final rawVariants = json['outcome_variants'] as List<dynamic>? ?? const [];
     return EventChoice(
       choiceId: json['choice_id'] as String,
       label: json['label'] as String,
       description: json['description'] as String?,
       check: rawCheck == null ? null : EventCheck.fromJson(rawCheck),
       monsterId: json['monster_id'] as String?,
+      minGold: (json['min_gold'] as num?)?.toInt(),
       successOutcome: EventOutcome.fromJson(successJson),
       failureOutcome: rawFailure == null
           ? null
           : EventOutcome.fromJson(Map<String, dynamic>.from(rawFailure as Map)),
+      outcomeVariants: rawVariants
+          .map(
+            (item) => ConditionalOutcome.fromJson(
+              Map<String, dynamic>.from(item as Map),
+            ),
+          )
+          .toList(),
     );
   }
 
@@ -257,8 +343,10 @@ class EventChoice {
   final String? description;
   final EventCheck? check;
   final String? monsterId;
+  final int? minGold;
   final EventOutcome successOutcome;
   final EventOutcome? failureOutcome;
+  final List<ConditionalOutcome> outcomeVariants;
 }
 
 /// 구상안 6.5 공통 구조를 따르는 이벤트 정의 모델.

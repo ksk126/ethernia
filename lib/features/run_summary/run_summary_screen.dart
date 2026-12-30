@@ -5,12 +5,16 @@ import '../../app/router.dart';
 import '../../domain/config/game_config.dart';
 import '../../domain/models/character.dart';
 import '../../domain/models/stats.dart';
+import '../../domain/services/reincarnation_service.dart';
 import '../../domain/services/reincarnation_tips.dart';
 import '../../domain/services/run_ending_service.dart';
 
 /// 엔딩·사망·은퇴 결과 요약 화면 (구상안 11장).
 class RunSummaryScreen extends StatelessWidget {
   const RunSummaryScreen({super.key, this.result});
+
+  static const ReincarnationService _reincarnationService =
+      ReincarnationService();
 
   final RunEndingResult? result;
 
@@ -181,6 +185,22 @@ class RunSummaryScreen extends StatelessWidget {
                               fontWeight: FontWeight.bold,
                             ),
                           ),
+                          const SizedBox(height: 4),
+                          Text(
+                            '누적 강화 현황: ${_reincarnationService.describePermanentBonuses(summary.account)}',
+                            style: const TextStyle(
+                              fontSize: 12,
+                              color: Color(0xFF8CC59A),
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          const Text(
+                            '사망이나 은퇴를 겪어도 얻은 재화로 환생하면 다음 생이 영구히 강해집니다.',
+                            style: TextStyle(
+                              fontSize: 11,
+                              color: Colors.white54,
+                            ),
+                          ),
                           if (summary.account.hasPendingTopGraduatePerk) ...[
                             const SizedBox(height: 4),
                             const Text(
@@ -219,7 +239,7 @@ class RunSummaryScreen extends StatelessWidget {
                             : null,
                         icon: const Icon(Icons.auto_awesome),
                         label: const Text(
-                          '환생 특전 선택',
+                          '환생 강화 선택',
                           style: TextStyle(fontWeight: FontWeight.bold),
                         ),
                         style: FilledButton.styleFrom(

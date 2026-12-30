@@ -109,16 +109,16 @@ void main() {
 
       final inDemonRoute = _makeChar(
         age: 50,
-        gold: 220,
+        gold: 360,
         activeRoute: 'route_demon_lord',
-      ).copyWith(socialStatus: 6);
+      ).copyWith(socialStatus: 9);
       expect(scheduler.isEligible(inDemonRoute, merchantStart), isFalse);
 
       final failedDemon = _makeChar(
         age: 50,
-        gold: 220,
+        gold: 360,
         failedRoutes: const {'route_demon_lord'},
-      ).copyWith(socialStatus: 6);
+      ).copyWith(socialStatus: 9);
       expect(scheduler.isEligible(failedDemon, demonStart), isFalse);
       expect(scheduler.isEligible(failedDemon, merchantStart), isTrue);
     });
@@ -406,6 +406,116 @@ void main() {
         ),
         isTrue,
       );
+    });
+  });
+
+  group('Difficulty, deferrable daily events, and conditional twists', () {
+    test('all daily events are deferrable and shop choices enforce minGold', () async {
+      final events = await ContentRepository().loadEvents();
+      final requiredDaily = events.where(
+        (e) => e.category == EventCategory.daily && !e.deferrable,
+      );
+      expect(
+        requiredDaily,
+        isEmpty,
+        reason:
+            'Daily events should not be mandatory: ${requiredDaily.map((e) => e.eventId).join(', ')}',
+      );
+
+      final shop = events.firstWhere((e) => e.eventId == 'EVT_DAILY_SHOP_083');
+      final buyPotion = shop.choices.firstWhere(
+        (c) => c.choiceId == 'shop_buy_potion',
+      );
+      final buyHerb = shop.choices.firstWhere(
+        (c) => c.choiceId == 'shop_buy_herb',
+      );
+      expect(buyPotion.minGold, 40);
+      expect(buyHerb.minGold, 90);
+    });
+
+    test('boss and story monsters are buffed while starter rabbits stay modest', () async {
+      final monsters = await ContentRepository().loadMonsters();
+      final byId = {for (final m in monsters) m.id: m};
+
+      expect(byId['demon_lord']!.hp, greaterThanOrEqualTo(200));
+      expect(byId['demon_commander']!.hp, greaterThanOrEqualTo(160));
+      expect(byId['ruin_golem']!.hp, greaterThanOrEqualTo(120));
+      expect(byId['mountain_rabbit']!.hp, lessThanOrEqualTo(25));
+      expect(byId['corrupted_rabbit']!.hp, lessThanOrEqualTo(35));
+    });
+
+    test('conditional outcome variants branch on stats, relationships, and scams', () async {
+      final events = await ContentRepository().loadEvents();
+      final reunion = events.firstWhere(
+        (e) => e.eventId == 'EVT_OLD_FRIEND_REUNION_011',
+      );
+      final lostChild = events.firstWhere(
+        (e) => e.eventId == 'EVT_DAILY_LOST_CHILD_070',
+      );
+
+      final shareDrinks = reunion.choices.firstWhere(
+        (c) => c.choiceId == 'share_drinks',
+      );
+      final investTogether = reunion.choices.firstWhere(
+        (c) => c.choiceId == 'invest_together',
+      );
+      final guideChild = lostChild.choices.firstWhere(
+        (c) => c.choiceId == 'guide_child',
+      );
+
+      final lowRelLowDex = _makeChar(age: 24).copyWith(
+        relationships: const {'npc_rival': 0},
+        stats: const Stats(
+          strength: 10,
+          vitality: 10,
+          dexterity: 9,
+          intelligence: 10,
+          wisdom: 10,
+        ),
+      );
+      final drinkOutcomes = <String>{};
+      final investOutcomes = <String>{};
+      final childOutcomes = <String>{};
+      for (var seed = 1; seed <= 80; seed++) {
+        final resolver = EventResolver(randomProvider: RandomProvider(seed));
+        drinkOutcomes.add(
+          resolver
+              .resolveChoice(
+                character: lowRelLowDex,
+                event: reunion,
+                choice: shareDrinks,
+              )
+              .outcome
+              .outcomeId,
+        );
+        investOutcomes.add(
+          resolver
+              .resolveChoice(
+                character: lowRelLowDex,
+                event: reunion,
+                choice: investTogether,
+              )
+              .outcome
+              .outcomeId,
+        );
+        childOutcomes.add(
+          resolver
+              .resolveChoice(
+                character: lowRelLowDex,
+                event: lostChild,
+                choice: guideChild,
+              )
+              .outcome
+              .outcomeId,
+        );
+      }
+
+      expect(drinkOutcomes, contains('reunion_awkward'));
+      expect(drinkOutcomes, contains('reunion_robbed'));
+      expect(drinkOutcomes, isNot(contains('reunion_warm')));
+      expect(investOutcomes, contains('reunion_scam'));
+      expect(childOutcomes, contains('child_scam_ambush'));
+      expect(childOutcomes, contains('child_pickpocket'));
     });
   });
 }
