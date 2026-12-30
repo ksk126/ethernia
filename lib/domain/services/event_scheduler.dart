@@ -39,8 +39,12 @@ class EventScheduler {
     return 3;
   }
 
-  /// 캐릭터의 현재 상태가 [event]의 발생 조건을 만족하는지 검사한다.
-  bool isEligible(Character character, EventDefinition event) {
+  /// 캐릭터의 현재 상태(및 계정 메타 플래그)가 [event]의 발생 조건을 만족하는지 검사한다.
+  bool isEligible(
+    Character character,
+    EventDefinition event, {
+    Set<String> accountFlags = const {},
+  }) {
     if (character.age < event.yearMin || character.age > event.yearMax) {
       return false;
     }
@@ -77,10 +81,20 @@ class EventScheduler {
         return false;
       }
     }
-    if (!conditions.requiredFlags.every(character.flags.contains)) {
+    final combinedFlags = accountFlags.isEmpty
+        ? character.flags
+        : {...character.flags, ...accountFlags};
+    if (!conditions.requiredFlags.every(combinedFlags.contains)) {
       return false;
     }
-    if (conditions.excludedFlags.any(character.flags.contains)) {
+    if (conditions.excludedFlags.any(combinedFlags.contains)) {
+      return false;
+    }
+    if (conditions.minGold != null && character.gold < conditions.minGold!) {
+      return false;
+    }
+    if (conditions.minSocialStatus != null &&
+        character.socialStatus < conditions.minSocialStatus!) {
       return false;
     }
 
@@ -91,6 +105,7 @@ class EventScheduler {
   EventScheduleResult selectEventsForYear({
     required Character character,
     required List<EventDefinition> eventPool,
+    Set<String> accountFlags = const {},
     int? overrideCount,
   }) {
     final targetCount = (overrideCount ?? rollAnnualEventCount()).clamp(1, 3);
@@ -105,7 +120,7 @@ class EventScheduler {
       final candidate = eventById[followUpId];
       if (candidate == null) continue;
       if (selected.any((e) => e.eventId == candidate.eventId)) continue;
-      if (isEligible(character, candidate)) {
+      if (isEligible(character, candidate, accountFlags: accountFlags)) {
         selected.add(candidate);
         consumedFollowUps.add(followUpId);
       }
@@ -116,7 +131,7 @@ class EventScheduler {
         .where(
           (event) =>
               event.weight > 0 &&
-              isEligible(character, event) &&
+              isEligible(character, event, accountFlags: accountFlags) &&
               !selected.any((chosen) => chosen.eventId == event.eventId),
         )
         .toList();

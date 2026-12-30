@@ -5,11 +5,13 @@ import '../../app/router.dart';
 import '../../data/repositories/local/content_repository.dart';
 import '../../data/repositories/local/local_save_repository.dart';
 import '../../domain/config/game_config.dart';
+import '../../domain/models/account_progress.dart';
 import '../../domain/models/character_class.dart';
 import '../../domain/models/race.dart';
 import '../../domain/models/stats.dart';
 import '../../domain/models/trait.dart';
 import '../../domain/services/character_generator.dart';
+import '../../domain/services/reincarnation_service.dart';
 
 /// 구상안 4.1 순서를 따르는 캐릭터 생성 화면.
 ///
@@ -49,9 +51,12 @@ class _CharacterCreationScreenState extends State<CharacterCreationScreen> {
   late final ContentRepository _contentRepository;
   late final SaveRepository _saveRepository;
   late final CharacterGenerator _generator;
+  static const ReincarnationService _reincarnationService =
+      ReincarnationService();
   final TextEditingController _nameController = TextEditingController();
 
   GameContentBundle? _content;
+  AccountProgress? _account;
   String? _loadError;
   bool _isSaving = false;
 
@@ -95,10 +100,16 @@ class _CharacterCreationScreenState extends State<CharacterCreationScreen> {
       _loadError = null;
     });
     try {
-      final bundle = await _contentRepository.loadInitialContent();
+      final results = await Future.wait([
+        _contentRepository.loadInitialContent(),
+        _saveRepository.loadAccountProgress(),
+      ]);
+      final bundle = results[0] as GameContentBundle;
+      final account = results[1] as AccountProgress;
       if (!mounted) return;
       setState(() {
         _content = bundle;
+        _account = account;
         _rolledTrait ??= _generator.rollRandomTrait(bundle.traits);
       });
     } catch (error) {
@@ -150,7 +161,7 @@ class _CharacterCreationScreenState extends State<CharacterCreationScreen> {
     });
 
     try {
-      final character = _generator.createCharacter(
+      final baseCharacter = _generator.createCharacter(
         name: _name,
         race: race,
         characterClass: characterClass,
@@ -160,12 +171,21 @@ class _CharacterCreationScreenState extends State<CharacterCreationScreen> {
       );
 
       final account = await _saveRepository.loadAccountProgress();
+      final applied = _reincarnationService.applyAndConsumeStartPerks(
+        character: baseCharacter,
+        account: account,
+      );
+      final character = applied.character;
       await _saveRepository.saveCurrentCharacter(character);
       await _saveRepository.saveAccountProgress(
-        account.copyWith(totalRuns: account.totalRuns + 1),
+        applied.account.copyWith(totalRuns: applied.account.totalRuns + 1),
       );
 
       if (!mounted) return;
+
+      final perkSummary = applied.appliedPerkLabels.isEmpty
+          ? ''
+          : '\n적용된 특전 (이번 인생 1회): ${applied.appliedPerkLabels.join(', ')}';
 
       await showDialog<void>(
         context: context,
@@ -176,7 +196,7 @@ class _CharacterCreationScreenState extends State<CharacterCreationScreen> {
           content: Text(
             '${character.name} (${race.name} · ${characterClass.name})\n'
             '${character.age}세에 왕립 아카데미에 입학했습니다.\n\n'
-            '획득 특성: ${trait.name}\n'
+            '획득 특성: ${trait.name}$perkSummary\n'
             '이제 왕립 아카데미 입학 프롤로그로 이동합니다.',
           ),
           actions: [
@@ -606,6 +626,29 @@ class _CharacterCreationScreenState extends State<CharacterCreationScreen> {
                   ),
                 ),
               ),
+              if (_account?.activeReincarnationBonus != null ||
+                  (_account?.hasPendingTopGraduatePerk ?? false)) ...[
+                const Divider(height: 20, color: Colors.white12),
+                if (_account?.activeReincarnationBonus != null)
+                  Text(
+                    '예약된 환생 특전 (비누적 1회): '
+                    '${_account!.activeReincarnationBonus!.selectedBonusStat.label} '
+                    '+${_account!.activeReincarnationBonus!.bonusValue.toStringAsFixed(1)}',
+                    style: const TextStyle(
+                      fontSize: 12,
+                      color: Color(0xFF8CC59A),
+                    ),
+                  ),
+                if (_account?.hasPendingTopGraduatePerk ?? false)
+                  Text(
+                    '예약된 수석 졸업 특전 (비누적 1회): '
+                    '전 능력치 +${GameConfig.topGraduateAllStatBonus.toStringAsFixed(1)}',
+                    style: const TextStyle(
+                      fontSize: 12,
+                      color: Color(0xFF8CC59A),
+                    ),
+                  ),
+              ],
             ],
           ),
         ),

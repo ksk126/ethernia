@@ -125,17 +125,18 @@ class _AcademyPrologueScreenState extends State<AcademyPrologueScreen> {
     });
 
     try {
+      final account = await _saveRepository.loadAccountProgress();
       final updated = _progressionService.completeAcademyPrologue(
         character: character,
         eventPool: content.events,
         skipped: skipped,
         orientationChronicleText: chosen?.chronicleText,
         bonusFlag: chosen?.flag,
+        accountFlags: account.unlockedStoryFlags,
       );
       await _saveRepository.saveCurrentCharacter(updated);
 
       if (skipped) {
-        final account = await _saveRepository.loadAccountProgress();
         await _saveRepository.saveAccountProgress(
           account.copyWith(
             settings: account.settings.copyWith(skipAcademyTutorial: true),

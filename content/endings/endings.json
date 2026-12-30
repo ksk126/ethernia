@@ -1,0 +1,23 @@
+[
+  {
+    "ending_id": "ending_kingdom_guardian",
+    "title": "왕국의 수호자",
+    "description": "수많은 위기와 시련을 넘어 왕국을 지켜낸 영웅의 결말입니다.",
+    "epilogue_template": "{name}은(는) {race} {class}(으)로 왕립 아카데미를 거쳐 {years}년의 세월 동안 검과 의지로 왕국을 지켰다. 그의 선택은 수많은 이의 삶을 구했고, 훗날 왕국의 수호자로 연대기에 영원히 기록되었다.",
+    "allow_archive": true
+  },
+  {
+    "ending_id": "ending_truth_seeker",
+    "title": "진리를 좇는 현자",
+    "description": "잊힌 고대 문명과 북부 유적의 비밀을 밝혀낸 탐구자의 결말입니다.",
+    "epilogue_template": "{name}은(는) {years}년의 삶 끝에 금서고의 단서와 북부 유적의 봉인을 풀어냈다. {race} {class}로서 남긴 기록은 다음 세대의 탐구자들이 세계의 진실에 다가가는 첫 등불이 되었다.",
+    "allow_archive": true
+  },
+  {
+    "ending_id": "ending_golden_guildmaster",
+    "title": "길드의 전설",
+    "description": "폭넓은 인맥과 탁월한 안목으로 왕국 최고의 상단과 길드를 이끈 결말입니다.",
+    "epilogue_template": "{name}은(는) {race} {class}의 이름으로 시작한 여정을 왕국 최고의 거물이자 길드장의 자리로 이끌었다. {years}년에 걸친 그의 수완과 신의는 수많은 모험가와 상인들의 전설이 되었다.",
+    "allow_archive": true
+  }
+]

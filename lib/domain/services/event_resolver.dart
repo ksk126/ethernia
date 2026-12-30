@@ -25,6 +25,9 @@ class EventResolutionResult {
     required this.codexUnlocks,
     this.checkPassed,
     this.successChance,
+    this.triggeredEndingId,
+    this.triggeredRetire = false,
+    this.triggeredDeath = false,
   });
 
   final Character character;
@@ -33,6 +36,12 @@ class EventResolutionResult {
   final double? successChance;
   final List<String> appliedEffectLabels;
   final List<CodexUnlockNotice> codexUnlocks;
+  final String? triggeredEndingId;
+  final bool triggeredRetire;
+  final bool triggeredDeath;
+
+  bool get terminatesRun =>
+      triggeredEndingId != null || triggeredRetire || triggeredDeath;
 }
 
 /// 이벤트 선택지 판정·효과 적용·보류 처리를 담당하는 서비스 (구상안 6.3, 15.5).
@@ -61,6 +70,7 @@ class EventResolver {
     required Character character,
     required EventDefinition event,
     required EventChoice choice,
+    bool? battleWonOverride,
     DateTime? timestamp,
   }) {
     final now = timestamp ?? DateTime.now().toUtc();
@@ -69,7 +79,12 @@ class EventResolver {
     double? successChance;
     final EventOutcome outcome;
 
-    if (choice.check != null && choice.failureOutcome != null) {
+    if (battleWonOverride != null && choice.failureOutcome != null) {
+      checkPassed = battleWonOverride;
+      outcome = battleWonOverride
+          ? choice.successOutcome
+          : choice.failureOutcome!;
+    } else if (choice.check != null && choice.failureOutcome != null) {
       successChance = calculateSuccessChance(character, choice.check!);
       checkPassed = _random.nextDouble() < successChance;
       outcome = checkPassed ? choice.successOutcome : choice.failureOutcome!;
@@ -85,6 +100,9 @@ class EventResolver {
     final flags = Set<String>.from(character.flags);
     final effectLabels = <String>[];
     final codexUnlocks = <CodexUnlockNotice>[];
+    String? triggeredEndingId;
+    var triggeredRetire = false;
+    var triggeredDeath = false;
 
     for (final effect in outcome.effects) {
       switch (effect.type) {
@@ -124,6 +142,15 @@ class EventResolver {
             ),
           );
           effectLabels.add('도감 단서 발견');
+        case EventEffectType.endingTrigger:
+          triggeredEndingId = effect.target;
+          effectLabels.add('엔딩 도달');
+        case EventEffectType.retireTrigger:
+          triggeredRetire = true;
+          effectLabels.add('은퇴');
+        case EventEffectType.deathTrigger:
+          triggeredDeath = true;
+          effectLabels.add('사망');
       }
     }
 
@@ -187,6 +214,9 @@ class EventResolver {
       successChance: successChance,
       appliedEffectLabels: effectLabels,
       codexUnlocks: codexUnlocks,
+      triggeredEndingId: triggeredEndingId,
+      triggeredRetire: triggeredRetire,
+      triggeredDeath: triggeredDeath,
     );
   }
 

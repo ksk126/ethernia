@@ -627,18 +627,13 @@
       {
         "choice_id": "stand_ground",
         "label": "정면으로 맞선다",
-        "description": "힘(STR) 판정 · 실패 시 금전 손실",
-        "checks": {
-          "stat": "str",
-          "threshold": 11,
-          "base_success_chance": 0.5,
-          "trait_bonuses": { "sword_talent": 0.2, "iron_will": 0.15 }
-        },
+        "description": "골목 약탈자와 자동 전투",
+        "monster_id": "rogue_bandit",
         "outcomes": {
           "success": {
             "outcome_id": "bandit_repelled",
-            "result_text": "기세에 눌린 습격자들이 골목 너머로 도망쳤다.",
-            "chronicle_text": "밤길의 습격을 정면으로 물리쳤다.",
+            "result_text": "치열한 공방 끝에 약탈자를 쓰러뜨리고 골목 밖으로 쫓아냈다.",
+            "chronicle_text": "밤길의 습격을 전투 끝에 물리쳤다.",
             "effects": [
               { "type": "stat_delta", "target": "str", "value": 0.7 },
               { "type": "social_status_delta", "target": "status", "value": 1 }
@@ -646,8 +641,8 @@
           },
           "failure": {
             "outcome_id": "bandit_robbed",
-            "result_text": "기습에 밀려 주머니의 일부를 빼앗겼지만 크게 다치지는 않았다.",
-            "chronicle_text": "밤길의 습격으로 금화를 잃었으나 무사히 벗어났다.",
+            "result_text": "전투에서 밀려 주머니의 일부를 빼앗겼지만 겨우 벗어났다.",
+            "chronicle_text": "밤길의 습격으로 금화를 잃었으나 무사히 물러났다.",
             "effects": [
               { "type": "gold_delta", "target": "gold", "value": -20 },
               { "type": "stat_delta", "target": "vit", "value": 0.3 }
@@ -686,5 +681,443 @@
       }
     ],
     "chronicle_text": "밤길에서 습격을 당했다."
+  },
+  {
+    "event_id": "EVT_FOREST_SLIME_013",
+    "title": "아카데미 뒷산 마물 실습",
+    "description": "야외 실습 구역에 숲 슬라임이 번식해 생도들에게 토벌 과제가 내려졌다. 직접 교전해 실력을 검증하거나 관찰 기록으로 대체할 수 있다.",
+    "category": "adventure",
+    "year_min": 15,
+    "year_max": 18,
+    "conditions": {
+      "academy_phase": "enrolled"
+    },
+    "weight": 20,
+    "deferrable": false,
+    "choices": [
+      {
+        "choice_id": "fight_slime",
+        "label": "직접 토벌에 나선다",
+        "description": "숲 슬라임과 자동 전투",
+        "monster_id": "forest_slime",
+        "outcomes": {
+          "success": {
+            "outcome_id": "slime_won",
+            "result_text": "안정적인 대응으로 슬라임을 제압해 실습 최고 평가를 받았다.",
+            "chronicle_text": "아카데미 야외 실습에서 숲 슬라임을 토벌했다.",
+            "effects": [
+              { "type": "stat_delta", "target": "vit", "value": 0.5 },
+              { "type": "social_status_delta", "target": "status", "value": 1 }
+            ]
+          },
+          "failure": {
+            "outcome_id": "slime_lost",
+            "result_text": "점액에 발이 묶여 고전 끝에 교관의 도움으로 물러났다.",
+            "chronicle_text": "숲 슬라임 실습에서 고전했으나 귀한 경험을 얻었다.",
+            "effects": [
+              { "type": "stat_delta", "target": "wis", "value": 0.4 }
+            ]
+          }
+        }
+      },
+      {
+        "choice_id": "observe_slime",
+        "label": "멀리서 생태를 관찰해 기록한다",
+        "outcomes": {
+          "default": {
+            "outcome_id": "slime_observed",
+            "result_text": "점액 성질과 이동 경로를 꼼꼼히 정리해 도감에 반영했다.",
+            "chronicle_text": "숲 슬라임의 생태를 관찰해 기록으로 남겼다.",
+            "effects": [
+              { "type": "stat_delta", "target": "int", "value": 0.5 },
+              { "type": "codex_unlock", "target": "monster_forest_slime", "meta": "monster" }
+            ]
+          }
+        }
+      }
+    ],
+    "chronicle_text": "뒷산 마물 실습에 참가했다."
+  },
+  {
+    "event_id": "EVT_RUIN_GUARDIAN_014",
+    "title": "유적 파수꾼과의 조우",
+    "description": "북부 유적의 안쪽 회랑에서 거대한 석조 골렘이 붉은 눈빛을 밝히며 깨어났다.",
+    "category": "adventure",
+    "year_min": 18,
+    "year_max": 60,
+    "conditions": {
+      "required_flags": ["found_north_ruin_clue"]
+    },
+    "weight": 26,
+    "deferrable": true,
+    "max_defer": 3,
+    "choices": [
+      {
+        "choice_id": "battle_golem",
+        "label": "파수꾼 골렘과 맞선다",
+        "description": "유적 파수꾼 골렘과 자동 전투",
+        "monster_id": "ruin_golem",
+        "outcomes": {
+          "success": {
+            "outcome_id": "golem_defeated",
+            "result_text": "석조 몸체가 무너지며 심층부로 통하는 석문이 열렸다.",
+            "chronicle_text": "유적 파수꾼 골렘을 쓰러뜨리고 심층의 길을 열었다.",
+            "effects": [
+              { "type": "flag_set", "target": "ruin_guardian_defeated" },
+              { "type": "social_status_delta", "target": "status", "value": 3 },
+              { "type": "codex_unlock", "target": "region_north_ruin", "meta": "region" }
+            ],
+            "follow_up_event_ids": ["EVT_DEADLY_EXPEDITION_017"]
+          },
+          "failure": {
+            "outcome_id": "golem_retreat",
+            "result_text": "거대한 석권에 밀려나며 겨우 유적 밖으로 탈출했다.",
+            "chronicle_text": "유적 파수꾼 골렘에게 패배해 퇴각했다.",
+            "effects": [
+              { "type": "stat_delta", "target": "vit", "value": 0.4 }
+            ]
+          }
+        }
+      },
+      {
+        "choice_id": "step_back",
+        "label": "준비가 부족하니 물러난다",
+        "outcomes": {
+          "default": {
+            "outcome_id": "golem_skipped",
+            "result_text": "훗날 더 강해져 돌아오기로 다짐했다.",
+            "chronicle_text": "유적 파수꾼 앞에서 잠시 물러났다.",
+            "effects": []
+          }
+        }
+      }
+    ],
+    "chronicle_text": "유적 파수꾼 골렘과 마주했다."
+  },
+  {
+    "event_id": "EVT_AGING_REFLECTION_015",
+    "title": "세월의 무게",
+    "description": "거울 속에 이전과는 다른 주름과 피로가 보인다. 남은 인생의 무게를 어떻게 받아들일지 생각하게 된다.",
+    "category": "aging",
+    "year_min": 40,
+    "year_max": 68,
+    "conditions": {},
+    "weight": 18,
+    "deferrable": false,
+    "repeatable": true,
+    "choices": [
+      {
+        "choice_id": "keep_training",
+        "label": "꾸준한 단련으로 몸을 붙잡는다",
+        "outcomes": {
+          "default": {
+            "outcome_id": "aging_train",
+            "result_text": "예전 같진 않지만 체력과 의지는 여전히 단단하다.",
+            "chronicle_text": "세월 속에서도 꾸준한 단련으로 건강을 유지했다.",
+            "effects": [
+              { "type": "stat_delta", "target": "vit", "value": 0.8 },
+              { "type": "stat_delta", "target": "wis", "value": 0.4 }
+            ]
+          }
+        }
+      },
+      {
+        "choice_id": "seek_wisdom",
+        "label": "몸 대신 경험과 통찰을 갈고닦는다",
+        "outcomes": {
+          "default": {
+            "outcome_id": "aging_wise",
+            "result_text": "지난 수십 년의 기억이 깊은 지혜로 응축되었다.",
+            "chronicle_text": "세월의 경험을 지혜와 정신력으로 승화했다.",
+            "effects": [
+              { "type": "stat_delta", "target": "wis", "value": 1.1 },
+              { "type": "stat_delta", "target": "int", "value": 0.5 }
+            ]
+          }
+        }
+      }
+    ],
+    "chronicle_text": "흐르는 세월의 무게를 되돌아보았다."
+  },
+  {
+    "event_id": "EVT_RETIREMENT_OFFER_016",
+    "title": "명예로운 은퇴 권유",
+    "description": "후배들이 이제 충분히 자라났다. 평온한 여생을 위해 일선에서 물러날지, 아직 여정을 이어갈지 선택할 수 있다.",
+    "category": "aging",
+    "year_min": 55,
+    "year_max": 95,
+    "conditions": {},
+    "weight": 16,
+    "deferrable": false,
+    "repeatable": true,
+    "choices": [
+      {
+        "choice_id": "accept_retire",
+        "label": "조용히 은퇴한다",
+        "description": "인생이 은퇴로 종료됩니다 (일반 보관함 미등록)",
+        "outcomes": {
+          "default": {
+            "outcome_id": "retired_peace",
+            "result_text": "오랜 여정에 마침표를 찍고 평온한 일상을 선택했다.",
+            "chronicle_text": "후배들에게 자리를 넘기고 평온히 은퇴했다.",
+            "effects": [
+              { "type": "retire_trigger", "target": "voluntary_retirement" }
+            ]
+          }
+        }
+      },
+      {
+        "choice_id": "keep_going",
+        "label": "아직 끝낼 때가 아니다",
+        "outcomes": {
+          "default": {
+            "outcome_id": "continue_journey",
+            "result_text": "눈빛에 다시 불꽃이 일며 한 해를 더 나아가기로 했다.",
+            "chronicle_text": "은퇴 권유를 고사하고 여정을 계속했다.",
+            "effects": [
+              { "type": "stat_delta", "target": "wis", "value": 0.5 }
+            ]
+          }
+        }
+      }
+    ],
+    "chronicle_text": "은퇴 권유를 받았다."
+  },
+  {
+    "event_id": "EVT_DEADLY_EXPEDITION_017",
+    "title": "고대 봉인 심층 원정",
+    "description": "유적의 가장 깊은 방에 고대 봉인 수호자가 버티고 있다. 패배하면 목숨을 잃을 수 있지만, 승리한다면 세계의 진실에 한 걸음 다가선다.",
+    "category": "crisis",
+    "year_min": 20,
+    "year_max": 75,
+    "conditions": {
+      "required_flags": ["ruin_guardian_defeated"]
+    },
+    "weight": 28,
+    "deferrable": true,
+    "max_defer": 3,
+    "choices": [
+      {
+        "choice_id": "challenge_sentinel",
+        "label": "고대 봉인 수호자에게 도전한다",
+        "description": "치명적 위험 · 자동 전투 승리 시 비밀 해금",
+        "monster_id": "ancient_sentinel",
+        "outcomes": {
+          "success": {
+            "outcome_id": "sentinel_defeated",
+            "result_text": "수호자의 핵이 빛을 잃으며 그 너머에 숨겨진 오래된 경고문이 모습을 드러냈다.",
+            "chronicle_text": "고대 봉인 수호자를 꺾고 왕가의 진실을 목격했다.",
+            "effects": [
+              { "type": "flag_set", "target": "secret_seal_revealed" },
+              { "type": "codex_unlock", "target": "secret_deep_seal", "meta": "secret" },
+              { "type": "social_status_delta", "target": "status", "value": 5 }
+            ],
+            "follow_up_event_ids": ["EVT_ENDING_SCHOLAR_019"]
+          },
+          "failure": {
+            "outcome_id": "sentinel_fallen",
+            "result_text": "고대 수호자의 일격을 막아내지 못하고 차가운 석실에 쓰러졌다.",
+            "chronicle_text": "북부 유적 심층부에서 고대 봉인 수호자와 싸우다 쓰러졌다.",
+            "effects": [
+              { "type": "death_trigger", "target": "ancient_sentinel_defeat" }
+            ]
+          }
+        }
+      },
+      {
+        "choice_id": "turn_back_deep",
+        "label": "지금은 목숨을 아낀다",
+        "outcomes": {
+          "default": {
+            "outcome_id": "turned_back",
+            "result_text": "무거운 석문 너머의 위협을 뒤로하고 지상으로 귀환했다.",
+            "chronicle_text": "심층 원정을 보류하고 지상으로 돌아왔다.",
+            "effects": []
+          }
+        }
+      }
+    ],
+    "chronicle_text": "고대 봉인 심층 원정 앞에 섰다."
+  },
+  {
+    "event_id": "EVT_ENDING_HERO_018",
+    "title": "왕국의 수호자 서임",
+    "description": "수년간 왕국 곳곳의 위기를 해결한 공로가 인정되어 국왕이 수호자 작위를 수여하려 한다.",
+    "category": "special",
+    "year_min": 25,
+    "year_max": 95,
+    "conditions": {
+      "academy_phase": "graduated",
+      "min_social_status": 5
+    },
+    "weight": 26,
+    "deferrable": true,
+    "max_defer": 5,
+    "choices": [
+      {
+        "choice_id": "accept_guardian",
+        "label": "작위를 받아 이야기를 매듭짓는다",
+        "description": "엔딩 [왕국의 수호자] 달성 · 보관함 등록",
+        "outcomes": {
+          "default": {
+            "outcome_id": "ended_guardian",
+            "result_text": "왕국 전역의 환호 속에 수호자의 맹세를 올리며 한 편의 영웅담을 완성했다.",
+            "chronicle_text": "왕국의 수호자로 서임되어 전설로 남았다.",
+            "effects": [
+              { "type": "ending_trigger", "target": "ending_kingdom_guardian" }
+            ]
+          }
+        }
+      },
+      {
+        "choice_id": "defer_crown",
+        "label": "아직 모험을 더 이어간다",
+        "outcomes": {
+          "default": {
+            "outcome_id": "hero_wait",
+            "result_text": "정중한 감사를 전하고 한동안 더 거리를 누비기로 했다.",
+            "chronicle_text": "수호자 서임을 잠시 미루고 여정을 이어갔다.",
+            "effects": []
+          }
+        }
+      }
+    ],
+    "chronicle_text": "왕국의 수호자 서임 제안을 받았다."
+  },
+  {
+    "event_id": "EVT_ENDING_SCHOLAR_019",
+    "title": "봉인의 진실을 엮다",
+    "description": "북부 유적과 금서고에서 모아 온 모든 기록이 하나의 거대한 퍼즐처럼 맞춰졌다. 이제 이 진실을 세상에 남길 때다.",
+    "category": "special",
+    "year_min": 20,
+    "year_max": 95,
+    "conditions": {
+      "required_flags": ["north_ruin_explored"]
+    },
+    "weight": 30,
+    "deferrable": true,
+    "max_defer": 5,
+    "choices": [
+      {
+        "choice_id": "publish_truth",
+        "label": "기록을 완성해 엔딩을 맞이한다",
+        "description": "엔딩 [진리를 좇는 현자] 달성 · 보관함 등록",
+        "outcomes": {
+          "default": {
+            "outcome_id": "ended_scholar",
+            "result_text": "오랜 탐구의 결실이 대서사 기록으로 완성되어 후대에 길이 전해졌다.",
+            "chronicle_text": "진리를 좇는 현자로서 세계의 단서를 세상에 남겼다.",
+            "effects": [
+              { "type": "ending_trigger", "target": "ending_truth_seeker" }
+            ]
+          }
+        }
+      },
+      {
+        "choice_id": "keep_researching",
+        "label": "조금 더 단서를 모은다",
+        "outcomes": {
+          "default": {
+            "outcome_id": "scholar_continue",
+            "result_text": "아직 빈 페이지가 남아 있다고 느껴 탐구를 계속했다.",
+            "chronicle_text": "기록 완성을 잠시 미루고 탐구를 이어갔다.",
+            "effects": []
+          }
+        }
+      }
+    ],
+    "chronicle_text": "유적의 진실을 정리할 시점이 왔다."
+  },
+  {
+    "event_id": "EVT_ENDING_GUILD_MASTER_020",
+    "title": "대길드의 총수로 추대되다",
+    "description": "두둑한 자본과 신뢰를 쌓아 올린 당신에게 왕국 상인 연합이 총수 자리를 제안했다.",
+    "category": "special",
+    "year_min": 24,
+    "year_max": 95,
+    "conditions": {
+      "academy_phase": "graduated",
+      "min_gold": 120
+    },
+    "weight": 26,
+    "deferrable": true,
+    "max_defer": 5,
+    "choices": [
+      {
+        "choice_id": "become_master",
+        "label": "총수 자리를 받아들인다",
+        "description": "엔딩 [길드의 전설] 달성 · 보관함 등록",
+        "outcomes": {
+          "default": {
+            "outcome_id": "ended_guildmaster",
+            "result_text": "왕국 전역의 상단과 모험가들이 당신의 이름 아래 하나로 모였다.",
+            "chronicle_text": "대길드의 총수가 되어 상업과 모험의 전설이 되었다.",
+            "effects": [
+              { "type": "ending_trigger", "target": "ending_golden_guildmaster" }
+            ]
+          }
+        }
+      },
+      {
+        "choice_id": "stay_free",
+        "label": "자유로운 몸으로 더 떠돈다",
+        "outcomes": {
+          "default": {
+            "outcome_id": "guild_continue",
+            "result_text": "명예로운 제안을 감사히 미루고 다시 길 위로 나섰다.",
+            "chronicle_text": "총수 추대를 잠시 미루고 자유로운 여정을 이어갔다.",
+            "effects": []
+          }
+        }
+      }
+    ],
+    "chronicle_text": "대길드 총수 추대 제안을 받았다."
+  },
+  {
+    "event_id": "EVT_META_ECHO_021",
+    "title": "낯익은 고대 기록의 메아리",
+    "description": "이전 인생에서 남겨 둔 왕립 기록의 흔적이 눈앞에 다시 나타났다. 아카데미 시절부터 북부 유적의 단서를 빠르게 추적할 수 있다.",
+    "category": "special",
+    "year_min": 15,
+    "year_max": 35,
+    "conditions": {
+      "required_flags": ["codex_history_north_ruin"]
+    },
+    "weight": 26,
+    "deferrable": true,
+    "max_defer": 2,
+    "choices": [
+      {
+        "choice_id": "follow_meta_clue",
+        "label": "기록의 흔적을 따라 조사한다",
+        "description": "이전 인생의 도감 해금으로 열린 특별 사건",
+        "outcomes": {
+          "default": {
+            "outcome_id": "meta_clue_linked",
+            "result_text": "낡은 메모와 고대 인장이 정확히 맞물리며 북부 유적으로 향하는 길이 일찍 열렸다.",
+            "chronicle_text": "계정 도감에 남은 기록 덕분에 북부 유적의 단서를 조기에 확보했다.",
+            "effects": [
+              { "type": "flag_set", "target": "found_north_ruin_clue" },
+              { "type": "stat_delta", "target": "int", "value": 0.8 },
+              { "type": "stat_delta", "target": "wis", "value": 0.5 }
+            ],
+            "follow_up_event_ids": ["EVT_NORTH_RUIN_010"]
+          }
+        }
+      },
+      {
+        "choice_id": "leave_meta_clue",
+        "label": "이번 생은 다른 길을 걷는다",
+        "outcomes": {
+          "default": {
+            "outcome_id": "meta_clue_skipped",
+            "result_text": "오래된 기록을 덮고 새로운 선택을 기다리기로 했다.",
+            "chronicle_text": "이전 기록의 메아리를 조용히 지나쳤다.",
+            "effects": []
+          }
+        }
+      }
+    ],
+    "chronicle_text": "이전 인생의 기록과 조우했다."
   }
 ]

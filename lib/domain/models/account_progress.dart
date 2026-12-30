@@ -138,6 +138,7 @@ class AccountProgress {
     List<Character> archive = const [],
     List<ReincarnationRecord> reincarnationHistory = const [],
     this.activeReincarnationBonus,
+    this.hasPendingTopGraduatePerk = false,
     this.reincarnationCurrency = 0,
     this.totalRuns = 0,
     this.settings = const AccountSettings(),
@@ -181,6 +182,8 @@ class AccountProgress {
       activeReincarnationBonus: rawActiveBonus == null
           ? null
           : ReincarnationRecord.fromJson(rawActiveBonus),
+      hasPendingTopGraduatePerk:
+          json['hasPendingTopGraduatePerk'] as bool? ?? false,
       reincarnationCurrency: json['reincarnationCurrency'] as int? ?? 0,
       totalRuns: json['totalRuns'] as int? ?? 0,
       settings: rawSettings == null
@@ -197,6 +200,9 @@ class AccountProgress {
 
   /// 다음 새 인생에 1회 적용되는 환생 특전 (비누적).
   final ReincarnationRecord? activeReincarnationBonus;
+
+  /// 수석 졸업 후 다음 새 인생에 1회 적용되는 특전 여부 (비누적).
+  final bool hasPendingTopGraduatePerk;
   final int reincarnationCurrency;
   final int totalRuns;
   final AccountSettings settings;
@@ -209,6 +215,7 @@ class AccountProgress {
     List<ReincarnationRecord>? reincarnationHistory,
     ReincarnationRecord? activeReincarnationBonus,
     bool clearActiveReincarnationBonus = false,
+    bool? hasPendingTopGraduatePerk,
     int? reincarnationCurrency,
     int? totalRuns,
     AccountSettings? settings,
@@ -222,6 +229,8 @@ class AccountProgress {
       activeReincarnationBonus: clearActiveReincarnationBonus
           ? null
           : (activeReincarnationBonus ?? this.activeReincarnationBonus),
+      hasPendingTopGraduatePerk:
+          hasPendingTopGraduatePerk ?? this.hasPendingTopGraduatePerk,
       reincarnationCurrency:
           reincarnationCurrency ?? this.reincarnationCurrency,
       totalRuns: totalRuns ?? this.totalRuns,
@@ -239,6 +248,7 @@ class AccountProgress {
           .map((record) => record.toJson())
           .toList(),
       'activeReincarnationBonus': activeReincarnationBonus?.toJson(),
+      'hasPendingTopGraduatePerk': hasPendingTopGraduatePerk,
       'reincarnationCurrency': reincarnationCurrency,
       'totalRuns': totalRuns,
       'settings': settings.toJson(),

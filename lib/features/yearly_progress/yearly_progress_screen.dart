@@ -7,23 +7,29 @@ import '../../data/repositories/local/local_save_repository.dart';
 import '../../domain/models/account_progress.dart';
 import '../../domain/models/character.dart';
 import '../../domain/models/event_definition.dart';
+import '../../domain/models/monster.dart';
 import '../../domain/models/stats.dart';
+import '../../domain/services/battle_resolver.dart';
+import '../../domain/services/codex_service.dart';
 import '../../domain/services/event_resolver.dart';
+import '../../domain/services/run_ending_service.dart';
 import '../../domain/services/yearly_progression_service.dart';
 
-/// 연간 진행 및 이벤트 처리 화면 (구상안 6장, 14.2, #36~#38).
+/// 연간 진행 및 이벤트 처리 화면 (구상안 6장, 7장, 9장, 11장, 14.2).
 class YearlyProgressScreen extends StatefulWidget {
   const YearlyProgressScreen({
     super.key,
     this.saveRepository,
     this.contentRepository,
     this.eventResolver,
+    this.battleResolver,
     this.progressionService,
   });
 
   final SaveRepository? saveRepository;
   final ContentRepository? contentRepository;
   final EventResolver? eventResolver;
+  final BattleResolver? battleResolver;
   final YearlyProgressionService? progressionService;
 
   @override
@@ -31,15 +37,20 @@ class YearlyProgressScreen extends StatefulWidget {
 }
 
 class _YearlyProgressScreenState extends State<YearlyProgressScreen> {
+  static const CodexService _codexService = CodexService();
+  static const RunEndingService _runEndingService = RunEndingService();
+
   late final SaveRepository _saveRepository;
   late final ContentRepository _contentRepository;
   late final EventResolver _eventResolver;
+  late final BattleResolver _battleResolver;
   late final YearlyProgressionService _progressionService;
 
   Character? _character;
   GameContentBundle? _content;
   String? _error;
   bool _isBusy = false;
+  String? _lastAgingSummary;
 
   @override
   void initState() {
@@ -47,6 +58,7 @@ class _YearlyProgressScreenState extends State<YearlyProgressScreen> {
     _saveRepository = widget.saveRepository ?? LocalSaveRepository();
     _contentRepository = widget.contentRepository ?? ContentRepository();
     _eventResolver = widget.eventResolver ?? EventResolver();
+    _battleResolver = widget.battleResolver ?? BattleResolver();
     _progressionService =
         widget.progressionService ?? YearlyProgressionService();
     _load();
@@ -88,7 +100,10 @@ class _YearlyProgressScreenState extends State<YearlyProgressScreen> {
     EventDefinition definition,
   ) async {
     final character = _character;
-    if (character == null || _isBusy) return;
+    final content = _content;
+    if (character == null || content == null || _isBusy) return;
+
+    RunEndingResult? pendingEnding;
 
     await showModalBottomSheet<void>(
       context: context,
@@ -101,15 +116,38 @@ class _YearlyProgressScreenState extends State<YearlyProgressScreen> {
         character: character,
         eventState: state,
         event: definition,
+        content: content,
         resolver: _eventResolver,
-        onSelectChoice: (choice) async {
-          final result = _eventResolver.resolveChoice(
-            character: character,
-            event: definition,
-            choice: choice,
+        battleResolver: _battleResolver,
+        onResolveChoice: (choice, {battleResult}) async {
+          final isEscaped =
+              battleResult != null &&
+              battleResult.outcome == BattleOutcomeType.escaped;
+
+          Character workingCharacter = character;
+          if (battleResult != null && battleResult.goldReward > 0) {
+            workingCharacter = workingCharacter.copyWith(
+              gold: workingCharacter.gold + battleResult.goldReward,
+            );
+          }
+
+          final result = isEscaped
+              ? _resolveEscapedBattle(workingCharacter, definition, choice)
+              : _eventResolver.resolveChoice(
+                  character: workingCharacter,
+                  event: definition,
+                  choice: choice,
+                  battleWonOverride: battleResult?.isVictory,
+                );
+
+          final endingResult = await _persistAfterEvent(
+            result: result,
+            battleResult: battleResult,
+            content: content,
           );
-          await _persistAfterEvent(result);
-          if (mounted) {
+          if (endingResult != null) {
+            pendingEnding = endingResult;
+          } else if (mounted) {
             setState(() {
               _character = result.character;
             });
@@ -137,32 +175,95 @@ class _YearlyProgressScreenState extends State<YearlyProgressScreen> {
         },
       ),
     );
+
+    if (pendingEnding != null && mounted) {
+      context.go(AppRouter.runSummaryPath, extra: pendingEnding);
+    }
   }
 
-  Future<void> _persistAfterEvent(EventResolutionResult result) async {
-    await _saveRepository.saveCurrentCharacter(result.character);
-    if (result.codexUnlocks.isEmpty) return;
+  EventResolutionResult _resolveEscapedBattle(
+    Character character,
+    EventDefinition event,
+    EventChoice choice,
+  ) {
+    final updatedStates = List<CharacterEventState>.from(character.eventStates);
+    final idx = updatedStates.indexWhere(
+      (s) => s.eventId == event.eventId && s.isPending,
+    );
+    if (idx >= 0) {
+      updatedStates[idx] = updatedStates[idx].copyWith(
+        status: EventStatus.completed,
+        result: 'escaped',
+      );
+    }
+    return EventResolutionResult(
+      character: character.copyWith(eventStates: updatedStates),
+      outcome: EventOutcome(
+        outcomeId: 'escaped',
+        resultText: '위험을 피하고 무사히 후퇴했습니다.',
+      ),
+      appliedEffectLabels: const ['전투 후퇴'],
+      codexUnlocks: const [],
+    );
+  }
 
-    final account = await _saveRepository.loadAccountProgress();
-    final updatedCodex = Map<String, CodexEntry>.from(account.codex);
-    final updatedFlags = Set<String>.from(account.unlockedStoryFlags);
+  Future<RunEndingResult?> _persistAfterEvent({
+    required EventResolutionResult result,
+    required GameContentBundle content,
+    BattleResult? battleResult,
+  }) async {
+    var account = await _saveRepository.loadAccountProgress();
 
-    for (final notice in result.codexUnlocks) {
-      if (!updatedCodex.containsKey(notice.entryId)) {
-        updatedCodex[notice.entryId] = CodexEntry(
-          entryId: notice.entryId,
-          category: CodexCategory.fromId(notice.categoryId),
-          discoveredLevel: 1,
-          firstDiscoveredBy: result.character.name,
-          discoveryHistory: ['${result.character.age}세 사건 중 발견'],
-        );
-      }
-      updatedFlags.add('codex_${notice.entryId}');
+    // 전투 조우/승리 몬스터 도감 기록
+    if (battleResult != null) {
+      final entryId = battleResult.monster.codexEntryId;
+      account = _codexService.unlockOrAdvance(
+        account: account,
+        entryId: entryId,
+        category: CodexCategory.monster,
+        discoverer: result.character,
+        historyNote: '${result.character.age}세 전투 조우 (${battleResult.outcome.label})',
+        advanceIfUnlocked: battleResult.isVictory,
+        definition: content.findCodexDefinition(entryId),
+      );
     }
 
-    await _saveRepository.saveAccountProgress(
-      account.copyWith(codex: updatedCodex, unlockedStoryFlags: updatedFlags),
-    );
+    // 이벤트 도감 해금 처리
+    for (final notice in result.codexUnlocks) {
+      account = _codexService.unlockOrAdvance(
+        account: account,
+        entryId: notice.entryId,
+        category: CodexCategory.fromId(notice.categoryId),
+        discoverer: result.character,
+        historyNote: '${result.character.age}세 사건 중 발견',
+        advanceIfUnlocked: true,
+        definition: content.findCodexDefinition(notice.entryId),
+      );
+    }
+
+    if (result.terminatesRun) {
+      final finalStatus = result.triggeredEndingId != null
+          ? RunStatus.ended
+          : (result.triggeredDeath ? RunStatus.died : RunStatus.retired);
+      final endingDef = result.triggeredEndingId == null
+          ? null
+          : content.findEnding(result.triggeredEndingId!);
+      final endingResult = _runEndingService.finalizeRun(
+        character: result.character,
+        account: account,
+        finalStatus: finalStatus,
+        ending: endingDef,
+        race: content.findRace(result.character.raceId),
+        characterClass: content.findClass(result.character.classId),
+      );
+      await _saveRepository.saveAccountProgress(endingResult.account);
+      await _saveRepository.clearCurrentCharacter();
+      return endingResult;
+    }
+
+    await _saveRepository.saveCurrentCharacter(result.character);
+    await _saveRepository.saveAccountProgress(account);
+    return null;
   }
 
   Future<void> _handleNextYear() async {
@@ -176,27 +277,54 @@ class _YearlyProgressScreenState extends State<YearlyProgressScreen> {
     });
 
     try {
+      final account = await _saveRepository.loadAccountProgress();
       final result = _progressionService.advanceYear(
         character: character,
         eventPool: content.events,
+        accountFlags: account.unlockedStoryFlags,
       );
+
+      if (result.naturalDeathOccurred) {
+        final endingResult = _runEndingService.finalizeRun(
+          character: result.character,
+          account: account,
+          finalStatus: RunStatus.died,
+          race: content.findRace(result.character.raceId),
+          characterClass: content.findClass(result.character.classId),
+          customChronicleLine:
+              '${result.character.age}세에 오랜 세월을 뒤로하고 평온히 눈을 감았다.',
+        );
+        await _saveRepository.saveAccountProgress(endingResult.account);
+        await _saveRepository.clearCurrentCharacter();
+        if (!mounted) return;
+        context.go(AppRouter.runSummaryPath, extra: endingResult);
+        return;
+      }
+
       await _saveRepository.saveCurrentCharacter(result.character);
+
+      final deltaSummary = _formatAgingSummary(result);
 
       if (!mounted) return;
       setState(() {
         _character = result.character;
+        _lastAgingSummary = deltaSummary;
         _isBusy = false;
       });
 
       final messages = <String>[];
       if (result.graduatedThisYear) {
-        messages.add('왕립 아카데미를 졸업했습니다!');
+        messages.add(
+          result.character.isAcademyTopGraduate
+              ? '왕립 아카데미를 수석으로 졸업했습니다!'
+              : '왕립 아카데미를 졸업했습니다!',
+        );
       }
       if (result.expiredEventIds.isNotEmpty) {
-        messages.add('기한 만료된 사건 ${result.expiredEventIds.length}건이 정리되었습니다.');
+        messages.add('기한 만료된 사건 ${result.expiredEventIds.length}건 정리.');
       }
       messages.add(
-        '${result.character.age}세가 되었습니다. 신규 사건 ${result.newEvents.length}건 발생.',
+        '${result.character.age}세 (${result.ageBand.label}) · 신규 사건 ${result.newEvents.length}건.',
       );
 
       ScaffoldMessenger.of(context).showSnackBar(
@@ -213,6 +341,57 @@ class _YearlyProgressScreenState extends State<YearlyProgressScreen> {
     }
   }
 
+  String _formatAgingSummary(YearAdvanceResult result) {
+    final parts = StatType.values.map((stat) {
+      final delta = result.statDeltas[stat] ?? 0;
+      final sign = delta >= 0 ? '+' : '';
+      return '${stat.shortLabel} $sign${delta.toStringAsFixed(2)}';
+    }).join(' · ');
+    return '${result.character.age}세 ${result.ageBand.label}: $parts';
+  }
+
+  Future<void> _confirmRetirement() async {
+    final character = _character;
+    final content = _content;
+    if (character == null || content == null) return;
+
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        backgroundColor: const Color(0xFF191C2B),
+        title: const Text('은퇴하시겠습니까?'),
+        content: const Text(
+          '현재 인생이 은퇴로 종료됩니다.\n'
+          '은퇴한 캐릭터는 일반 보관함에 등록되지 않으며, 도감 해금 기록은 유지됩니다.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('취소'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text('은퇴하기'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+
+    final account = await _saveRepository.loadAccountProgress();
+    final endingResult = _runEndingService.finalizeRun(
+      character: character,
+      account: account,
+      finalStatus: RunStatus.retired,
+      race: content.findRace(character.raceId),
+      characterClass: content.findClass(character.classId),
+    );
+    await _saveRepository.saveAccountProgress(endingResult.account);
+    await _saveRepository.clearCurrentCharacter();
+    if (!mounted) return;
+    context.go(AppRouter.runSummaryPath, extra: endingResult);
+  }
+
   void _showCharacterStatusDialog() {
     final character = _character;
     final content = _content;
@@ -227,7 +406,7 @@ class _YearlyProgressScreenState extends State<YearlyProgressScreen> {
 
     showDialog<void>(
       context: context,
-      builder: (context) => AlertDialog(
+      builder: (dialogContext) => AlertDialog(
         backgroundColor: const Color(0xFF191C2B),
         title: Text('${character.name} · ${character.age}세'),
         content: SingleChildScrollView(
@@ -258,7 +437,7 @@ class _YearlyProgressScreenState extends State<YearlyProgressScreen> {
                       ),
                       const Spacer(),
                       Text(
-                        '${character.stats.getDisplayValue(stat)}',
+                        '${character.stats.getDisplayValue(stat)} (${character.stats.getValue(stat).toStringAsFixed(1)})',
                         style: const TextStyle(fontWeight: FontWeight.bold),
                       ),
                     ],
@@ -269,8 +448,18 @@ class _YearlyProgressScreenState extends State<YearlyProgressScreen> {
           ),
         ),
         actions: [
+          TextButton(
+            onPressed: () {
+              Navigator.of(dialogContext).pop();
+              _confirmRetirement();
+            },
+            child: const Text(
+              '은퇴하기',
+              style: TextStyle(color: Color(0xFFD97757)),
+            ),
+          ),
           FilledButton(
-            onPressed: () => Navigator.of(context).pop(),
+            onPressed: () => Navigator.of(dialogContext).pop(),
             child: const Text('닫기'),
           ),
         ],
@@ -292,6 +481,11 @@ class _YearlyProgressScreenState extends State<YearlyProgressScreen> {
           onPressed: () => context.go(AppRouter.titlePath),
         ),
         actions: [
+          IconButton(
+            icon: const Icon(Icons.menu_book_outlined),
+            tooltip: '도감',
+            onPressed: () => context.push(AppRouter.codexPath),
+          ),
           IconButton(
             icon: const Icon(Icons.person_outline),
             tooltip: '캐릭터 정보',
@@ -359,6 +553,7 @@ class _YearlyProgressScreenState extends State<YearlyProgressScreen> {
                       character: character,
                       raceName: raceName,
                       className: className,
+                      lastAgingSummary: _lastAgingSummary,
                     ),
                     const SizedBox(height: 16),
                     if (deferredEvents.isNotEmpty) ...[
@@ -496,11 +691,13 @@ class _CharacterSummaryBanner extends StatelessWidget {
     required this.character,
     required this.raceName,
     required this.className,
+    this.lastAgingSummary,
   });
 
   final Character character;
   final String raceName;
   final String className;
+  final String? lastAgingSummary;
 
   @override
   Widget build(BuildContext context) {
@@ -580,6 +777,13 @@ class _CharacterSummaryBanner extends StatelessWidget {
               );
             }).toList(),
           ),
+          if (lastAgingSummary != null) ...[
+            const SizedBox(height: 8),
+            Text(
+              lastAgingSummary!,
+              style: const TextStyle(fontSize: 11, color: Color(0xFFB99B61)),
+            ),
+          ],
         ],
       ),
     );
@@ -748,17 +952,24 @@ class _EventDetailSheet extends StatefulWidget {
     required this.character,
     required this.eventState,
     required this.event,
+    required this.content,
     required this.resolver,
-    required this.onSelectChoice,
+    required this.battleResolver,
+    required this.onResolveChoice,
     required this.onDefer,
   });
 
   final Character character;
   final CharacterEventState eventState;
   final EventDefinition event;
+  final GameContentBundle content;
   final EventResolver resolver;
-  final Future<EventResolutionResult> Function(EventChoice choice)
-  onSelectChoice;
+  final BattleResolver battleResolver;
+  final Future<EventResolutionResult> Function(
+    EventChoice choice, {
+    BattleResult? battleResult,
+  })
+  onResolveChoice;
   final Future<void> Function() onDefer;
 
   @override
@@ -766,6 +977,9 @@ class _EventDetailSheet extends StatefulWidget {
 }
 
 class _EventDetailSheetState extends State<_EventDetailSheet> {
+  EventChoice? _pendingBattleChoice;
+  MonsterDefinition? _pendingMonster;
+  BattleResult? _battleResult;
   EventResolutionResult? _result;
   bool _isWorking = false;
 
@@ -783,8 +997,124 @@ class _EventDetailSheetState extends State<_EventDetailSheet> {
         ),
         child: _result != null
             ? _buildResultView(_result!)
+            : (_pendingBattleChoice != null && _pendingMonster != null)
+            ? _buildBattleStanceView(_pendingBattleChoice!, _pendingMonster!)
             : _buildChoiceView(canDefer),
       ),
+    );
+  }
+
+  Widget _buildBattleStanceView(
+    EventChoice choice,
+    MonsterDefinition monster,
+  ) {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const _TagChip(label: '자동 전투 준비', color: Color(0xFFD97757)),
+        const SizedBox(height: 10),
+        Text(
+          monster.name,
+          style: const TextStyle(
+            fontSize: 20,
+            fontWeight: FontWeight.bold,
+            color: Color(0xFFE8DCC3),
+          ),
+        ),
+        const SizedBox(height: 6),
+        Text(
+          monster.description,
+          style: const TextStyle(color: Color(0xFFD4C9B5), height: 1.4),
+        ),
+        const SizedBox(height: 8),
+        Text(
+          'HP ${monster.hp.round()} · 공격 ${monster.attack.round()} · 방어 ${monster.defense.round()} · 속도 ${monster.speed.round()}',
+          style: const TextStyle(fontSize: 12, color: Color(0xFFB99B61)),
+        ),
+        const SizedBox(height: 16),
+        const Text(
+          '전술을 선택하세요',
+          style: TextStyle(
+            fontSize: 14,
+            fontWeight: FontWeight.bold,
+            color: Color(0xFFE8DCC3),
+          ),
+        ),
+        const SizedBox(height: 10),
+        ...BattleStance.values.map(
+          (stance) => Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: Material(
+              color: const Color(0xFF212538),
+              borderRadius: BorderRadius.circular(12),
+              child: InkWell(
+                borderRadius: BorderRadius.circular(12),
+                onTap: _isWorking
+                    ? null
+                    : () async {
+                        setState(() => _isWorking = true);
+                        final battle = widget.battleResolver.resolveBattle(
+                          character: widget.character,
+                          monster: monster,
+                          stance: stance,
+                        );
+                        final result = await widget.onResolveChoice(
+                          choice,
+                          battleResult: battle,
+                        );
+                        if (!mounted) return;
+                        setState(() {
+                          _isWorking = false;
+                          _battleResult = battle;
+                          _result = result;
+                        });
+                      },
+                child: Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: const Color(0xFF6B5D41)),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        stance.label,
+                        style: const TextStyle(
+                          fontWeight: FontWeight.bold,
+                          color: Color(0xFFE8DCC3),
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        stance.description,
+                        style: const TextStyle(
+                          fontSize: 12,
+                          color: Color(0xFFB9B2A5),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+        Align(
+          alignment: Alignment.centerRight,
+          child: TextButton(
+            onPressed: _isWorking
+                ? null
+                : () => setState(() {
+                    _pendingBattleChoice = null;
+                    _pendingMonster = null;
+                  }),
+            child: const Text('돌아가기'),
+          ),
+        ),
+      ],
     );
   }
 
@@ -828,8 +1158,13 @@ class _EventDetailSheetState extends State<_EventDetailSheet> {
         ),
         const SizedBox(height: 18),
         ...widget.event.choices.map((choice) {
+          final monster = choice.monsterId == null
+              ? null
+              : widget.content.findMonster(choice.monsterId!);
           String? chanceHint;
-          if (choice.check != null && choice.failureOutcome != null) {
+          if (monster != null) {
+            chanceHint = '자동 전투 · 상대: ${monster.name}';
+          } else if (choice.check != null && choice.failureOutcome != null) {
             final pct =
                 (widget.resolver.calculateSuccessChance(
                           widget.character,
@@ -849,8 +1184,15 @@ class _EventDetailSheetState extends State<_EventDetailSheet> {
                 onTap: _isWorking
                     ? null
                     : () async {
+                        if (monster != null) {
+                          setState(() {
+                            _pendingBattleChoice = choice;
+                            _pendingMonster = monster;
+                          });
+                          return;
+                        }
                         setState(() => _isWorking = true);
-                        final result = await widget.onSelectChoice(choice);
+                        final result = await widget.onResolveChoice(choice);
                         if (!mounted) return;
                         setState(() {
                           _isWorking = false;
@@ -930,16 +1272,25 @@ class _EventDetailSheetState extends State<_EventDetailSheet> {
   }
 
   Widget _buildResultView(EventResolutionResult result) {
-    final badgeText = switch (result.checkPassed) {
-      true => '판정 성공',
-      false => '판정 실패',
-      null => '결과 확정',
-    };
-    final badgeColor = switch (result.checkPassed) {
-      true => const Color(0xFF6B9E78),
-      false => const Color(0xFFD97757),
-      null => const Color(0xFFB99B61),
-    };
+    final battle = _battleResult;
+    final badgeText = battle != null
+        ? '전투 ${battle.outcome.label}'
+        : switch (result.checkPassed) {
+            true => '판정 성공',
+            false => '판정 실패',
+            null => '결과 확정',
+          };
+    final badgeColor = battle != null
+        ? switch (battle.outcome) {
+            BattleOutcomeType.victory => const Color(0xFF6B9E78),
+            BattleOutcomeType.defeat => const Color(0xFFD97757),
+            BattleOutcomeType.escaped => const Color(0xFF8AA4D6),
+          }
+        : switch (result.checkPassed) {
+            true => const Color(0xFF6B9E78),
+            false => const Color(0xFFD97757),
+            null => const Color(0xFFB99B61),
+          };
 
     return Column(
       mainAxisSize: MainAxisSize.min,
@@ -964,13 +1315,57 @@ class _EventDetailSheetState extends State<_EventDetailSheet> {
             height: 1.5,
           ),
         ),
+        if (battle != null) ...[
+          const SizedBox(height: 12),
+          Container(
+            width: double.infinity,
+            constraints: const BoxConstraints(maxHeight: 180),
+            padding: const EdgeInsets.all(10),
+            decoration: BoxDecoration(
+              color: const Color(0xFF10121B),
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(color: Colors.white12),
+            ),
+            child: ListView.builder(
+              shrinkWrap: true,
+              itemCount: battle.logs.length,
+              itemBuilder: (context, index) {
+                final entry = battle.logs[index];
+                return Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 2),
+                  child: Text(
+                    entry.turn == 0
+                        ? entry.message
+                        : '[${entry.turn}턴] ${entry.message}',
+                    style: const TextStyle(
+                      fontSize: 12,
+                      color: Color(0xFFD4C9B5),
+                    ),
+                  ),
+                );
+              },
+            ),
+          ),
+          if (battle.goldReward > 0) ...[
+            const SizedBox(height: 8),
+            _TagChip(
+              label: '전투 보상 골드 +${battle.goldReward}',
+              color: const Color(0xFFB99B61),
+            ),
+          ],
+        ],
         if (result.appliedEffectLabels.isNotEmpty) ...[
-          const SizedBox(height: 14),
+          const SizedBox(height: 12),
           Wrap(
             spacing: 8,
             runSpacing: 6,
             children: result.appliedEffectLabels
-                .map((label) => _TagChip(label: label, color: const Color(0xFFB99B61)))
+                .map(
+                  (label) => _TagChip(
+                    label: label,
+                    color: const Color(0xFFB99B61),
+                  ),
+                )
                 .toList(),
           ),
         ],
@@ -983,7 +1378,10 @@ class _EventDetailSheetState extends State<_EventDetailSheet> {
               backgroundColor: const Color(0xFFB99B61),
               foregroundColor: const Color(0xFF10121B),
             ),
-            child: const Text('확인', style: TextStyle(fontWeight: FontWeight.bold)),
+            child: Text(
+              result.terminatesRun ? '결말 확인' : '확인',
+              style: const TextStyle(fontWeight: FontWeight.bold),
+            ),
           ),
         ),
       ],

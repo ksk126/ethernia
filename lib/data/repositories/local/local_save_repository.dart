@@ -19,6 +19,9 @@ abstract class SaveRepository {
   Future<AccountProgress> loadAccountProgress();
   Future<void> saveAccountProgress(AccountProgress progress);
 
+  Future<String> exportSaveJson();
+  Future<bool> importSaveJson(String rawJson);
+
   Future<void> clearAll();
 }
 
@@ -118,6 +121,61 @@ class LocalSaveRepository implements SaveRepository {
       'account': progress.toJson(),
     });
     await prefs.setString(accountProgressKey, payload);
+  }
+
+  @override
+  Future<String> exportSaveJson() async {
+    final prefs = await _preferencesFuture;
+    final characterRaw = prefs.getString(currentCharacterKey);
+    final accountRaw = prefs.getString(accountProgressKey);
+    return jsonEncode({
+      'saveVersion': GameConfig.currentSaveVersion,
+      'exportedAt': DateTime.now().toUtc().toIso8601String(),
+      'characterEnvelope':
+          characterRaw == null ? null : jsonDecode(characterRaw),
+      'accountEnvelope': accountRaw == null ? null : jsonDecode(accountRaw),
+    });
+  }
+
+  @override
+  Future<bool> importSaveJson(String rawJson) async {
+    try {
+      final decoded = jsonDecode(rawJson);
+      if (decoded is! Map<String, dynamic>) return false;
+      final version = decoded['saveVersion'];
+      if (version != GameConfig.currentSaveVersion) return false;
+
+      final prefs = await _preferencesFuture;
+      final charEnv = decoded['characterEnvelope'];
+      final accEnv = decoded['accountEnvelope'];
+
+      if (charEnv != null) {
+        if (charEnv is! Map<String, dynamic>) return false;
+        final migratedChar = _migrateCharacterPayload(charEnv);
+        if (migratedChar == null) return false;
+        Character.fromJson(migratedChar); // validate before writing
+        await prefs.setString(currentCharacterKey, jsonEncode(charEnv));
+      } else {
+        await prefs.remove(currentCharacterKey);
+      }
+
+      if (accEnv != null) {
+        if (accEnv is! Map<String, dynamic>) return false;
+        final migratedAcc = _migrateAccountPayload(accEnv);
+        if (migratedAcc == null) return false;
+        AccountProgress.fromJson(migratedAcc); // validate before writing
+        await prefs.setString(accountProgressKey, jsonEncode(accEnv));
+      } else {
+        await prefs.remove(accountProgressKey);
+      }
+      return true;
+    } on FormatException {
+      return false;
+    } on TypeError {
+      return false;
+    } on ArgumentError {
+      return false;
+    }
   }
 
   @override

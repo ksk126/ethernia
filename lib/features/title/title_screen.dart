@@ -153,11 +153,20 @@ class _TitleScreenState extends State<TitleScreen> {
                       onPressed: canContinue ? _handleContinue : null,
                     ),
                     const SizedBox(height: 10),
-                    const _MenuButton(label: '보관함 (준비 중)'),
+                    _MenuButton(
+                      label: '보관함',
+                      onPressed: () => context.push(AppRouter.archivePath),
+                    ),
                     const SizedBox(height: 10),
-                    const _MenuButton(label: '도감 (준비 중)'),
+                    _MenuButton(
+                      label: '도감',
+                      onPressed: () => context.push(AppRouter.codexPath),
+                    ),
                     const SizedBox(height: 10),
-                    const _MenuButton(label: '설정 (준비 중)'),
+                    _MenuButton(
+                      label: '설정',
+                      onPressed: () => context.push(AppRouter.settingsPath),
+                    ),
                     const Spacer(),
                     const Text(
                       'ETHERNIA CHRONICLES',

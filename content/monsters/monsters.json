@@ -1,0 +1,80 @@
+[
+  {
+    "id": "forest_slime",
+    "name": "숲 슬라임",
+    "description": "아카데미 뒷산 습지에 서식하는 점액질 마물. 실습 생도들의 첫 대결 상대로 자주 등장한다.",
+    "tier": 1,
+    "hp": 26,
+    "attack": 6,
+    "defense": 3,
+    "speed": 6,
+    "gold_reward": 18,
+    "codex_entry_id": "monster_forest_slime",
+    "lethal_on_defeat": false
+  },
+  {
+    "id": "rogue_bandit",
+    "name": "골목 약탈자",
+    "description": "어두운 뒷골목을 노리는 무뢰배. 거친 기습으로 여행자의 주머니를 탐낸다.",
+    "tier": 1,
+    "hp": 34,
+    "attack": 9,
+    "defense": 4,
+    "speed": 9,
+    "gold_reward": 30,
+    "codex_entry_id": "monster_rogue_bandit",
+    "lethal_on_defeat": false
+  },
+  {
+    "id": "shadow_wolf",
+    "name": "그림자 늑대",
+    "description": "안개 낀 숲길을 배회하는 민첩한 마수. 빠르게 선제 공격을 가한다.",
+    "tier": 2,
+    "hp": 40,
+    "attack": 11,
+    "defense": 5,
+    "speed": 13,
+    "gold_reward": 36,
+    "codex_entry_id": "monster_shadow_wolf",
+    "lethal_on_defeat": false
+  },
+  {
+    "id": "iron_boar",
+    "name": "강철 멧돼지",
+    "description": "돌처럼 단단한 가죽을 가진 거대 야수. 상단의 마차를 위협한다.",
+    "tier": 2,
+    "hp": 52,
+    "attack": 12,
+    "defense": 8,
+    "speed": 7,
+    "gold_reward": 45,
+    "codex_entry_id": "monster_iron_boar",
+    "lethal_on_defeat": false
+  },
+  {
+    "id": "ruin_golem",
+    "name": "유적 파수꾼 골렘",
+    "description": "북부 유적의 봉인문을 지키는 고대 마도 인형. 무거운 석권으로 침입자를 저지한다.",
+    "tier": 3,
+    "hp": 64,
+    "attack": 14,
+    "defense": 10,
+    "speed": 6,
+    "gold_reward": 65,
+    "codex_entry_id": "monster_ruin_golem",
+    "lethal_on_defeat": false
+  },
+  {
+    "id": "ancient_sentinel",
+    "name": "고대 봉인 수호자",
+    "description": "잊힌 왕가의 심층부를 지키는 거대한 수호병. 치명적인 힘을 지니고 있다.",
+    "tier": 4,
+    "hp": 84,
+    "attack": 18,
+    "defense": 12,
+    "speed": 11,
+    "gold_reward": 120,
+    "codex_entry_id": "monster_ancient_sentinel",
+    "lethal_on_defeat": true
+  }
+]

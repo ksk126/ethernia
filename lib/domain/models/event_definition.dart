@@ -33,6 +33,8 @@ class EventConditions {
     List<String> requiredFlags = const [],
     List<String> excludedFlags = const [],
     this.academyPhase,
+    this.minGold,
+    this.minSocialStatus,
   }) : races = List.unmodifiable(races),
        classes = List.unmodifiable(classes),
        traits = List.unmodifiable(traits),
@@ -55,6 +57,8 @@ class EventConditions {
       academyPhase: json['academy_phase'] == null
           ? null
           : AcademyPhase.fromId(json['academy_phase'] as String),
+      minGold: (json['min_gold'] as num?)?.toInt(),
+      minSocialStatus: (json['min_social_status'] as num?)?.toInt(),
     );
   }
 
@@ -65,6 +69,8 @@ class EventConditions {
   final List<String> requiredFlags;
   final List<String> excludedFlags;
   final AcademyPhase? academyPhase;
+  final int? minGold;
+  final int? minSocialStatus;
 }
 
 /// 선택지 판정 조건 (구상안 6.5).
@@ -104,7 +110,10 @@ enum EventEffectType {
   itemAdd('item_add'),
   relationshipChange('relationship_change'),
   flagSet('flag_set'),
-  codexUnlock('codex_unlock');
+  codexUnlock('codex_unlock'),
+  endingTrigger('ending_trigger'),
+  retireTrigger('retire_trigger'),
+  deathTrigger('death_trigger');
 
   const EventEffectType(this.id);
 
@@ -180,6 +189,7 @@ class EventChoice {
     required this.label,
     this.description,
     this.check,
+    this.monsterId,
     required this.successOutcome,
     this.failureOutcome,
   });
@@ -196,6 +206,7 @@ class EventChoice {
       label: json['label'] as String,
       description: json['description'] as String?,
       check: rawCheck == null ? null : EventCheck.fromJson(rawCheck),
+      monsterId: json['monster_id'] as String?,
       successOutcome: EventOutcome.fromJson(successJson),
       failureOutcome: rawFailure == null
           ? null
@@ -207,6 +218,7 @@ class EventChoice {
   final String label;
   final String? description;
   final EventCheck? check;
+  final String? monsterId;
   final EventOutcome successOutcome;
   final EventOutcome? failureOutcome;
 }

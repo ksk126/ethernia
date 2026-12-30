@@ -2,6 +2,8 @@ import '../config/game_config.dart';
 import '../models/character.dart';
 import '../models/chronicle_entry.dart';
 import '../models/event_definition.dart';
+import '../models/stats.dart';
+import 'aging_service.dart';
 import 'event_scheduler.dart';
 
 /// 다음 해 진행 결과.
@@ -11,21 +13,32 @@ class YearAdvanceResult {
     required List<CharacterEventState> newEvents,
     required List<String> expiredEventIds,
     required this.graduatedThisYear,
+    required this.ageBand,
+    required Map<StatType, double> statDeltas,
+    this.naturalDeathOccurred = false,
   }) : newEvents = List.unmodifiable(newEvents),
-       expiredEventIds = List.unmodifiable(expiredEventIds);
+       expiredEventIds = List.unmodifiable(expiredEventIds),
+       statDeltas = Map.unmodifiable(statDeltas);
 
   final Character character;
   final List<CharacterEventState> newEvents;
   final List<String> expiredEventIds;
   final bool graduatedThisYear;
+  final AgeBand ageBand;
+  final Map<StatType, double> statDeltas;
+  final bool naturalDeathOccurred;
 }
 
-/// 아카데미 프롤로그 및 연간 진행 상태 머신 (구상안 5장, 6.1~6.3).
+/// 아카데미 프롤로그 및 연간 진행 상태 머신 (구상안 5장, 6.1~6.3, 7장).
 class YearlyProgressionService {
-  YearlyProgressionService({EventScheduler? scheduler})
-    : _scheduler = scheduler ?? EventScheduler();
+  YearlyProgressionService({
+    EventScheduler? scheduler,
+    AgingService? agingService,
+  }) : _scheduler = scheduler ?? EventScheduler(),
+       _agingService = agingService ?? AgingService();
 
   final EventScheduler _scheduler;
+  final AgingService _agingService;
 
   /// 아카데미 프롤로그를 완료하거나 스킵하고 첫 해(15세) 이벤트를 배정한다.
   Character completeAcademyPrologue({
@@ -34,6 +47,7 @@ class YearlyProgressionService {
     required bool skipped,
     String? orientationChronicleText,
     String? bonusFlag,
+    Set<String> accountFlags = const {},
     int? overrideFirstYearCount,
     DateTime? timestamp,
   }) {
@@ -69,15 +83,15 @@ class YearlyProgressionService {
       final schedule = _scheduler.selectEventsForYear(
         character: updated,
         eventPool: eventPool,
+        accountFlags: accountFlags,
         overrideCount: overrideFirstYearCount,
       );
       final newStates = _buildEventStates(
         age: updated.age,
         events: schedule.selectedEvents,
       );
-      final remainingFollowUps =
-          List<String>.from(updated.pendingFollowUpIds)
-            ..removeWhere(schedule.consumedFollowUpIds.contains);
+      final remainingFollowUps = List<String>.from(updated.pendingFollowUpIds)
+        ..removeWhere(schedule.consumedFollowUpIds.contains);
       updated = updated.copyWith(
         eventStates: [...updated.eventStates, ...newStates],
         pendingFollowUpIds: remainingFollowUps,
@@ -90,14 +104,16 @@ class YearlyProgressionService {
   /// 필수 이벤트 완료 여부를 확인한 뒤 다음 해로 진행한다.
   ///
   /// 1. 필수 미완료 이벤트가 남아 있으면 예외 발생
-  /// 2. 나이 +1
-  /// 3. 아카데미 졸업 나이 초과 시 졸업 상태 전환 및 연대기 기록
+  /// 2. 나이 +1 및 아카데미 졸업 전환
+  /// 3. 연령별 성장·노화 적용 (`double` 누적, 고령 자연사 판정)
   /// 4. 기한이 지난 보류 이벤트 만료 처리 및 연대기 기록
   /// 5. 올해의 신규 이벤트 1~3개 추첨 (이월 이벤트와 별도 유지)
   YearAdvanceResult advanceYear({
     required Character character,
     required List<EventDefinition> eventPool,
+    Set<String> accountFlags = const {},
     int? overrideEventCount,
+    bool applyAging = true,
     DateTime? timestamp,
   }) {
     if (character.hasUnresolvedRequiredEvents) {
@@ -112,20 +128,28 @@ class YearlyProgressionService {
     final updatedStates = List<CharacterEventState>.from(character.eventStates);
     final eventById = {for (final event in eventPool) event.eventId: event};
 
-    // 1. 아카데미 졸업 전환 (재학 기간: startingAge ~ academyEndAge)
+    // 1. 아카데미 졸업 전환 및 수석 졸업 판정 (재학 기간: startingAge ~ academyEndAge)
     var academyPhase = character.academyPhase;
     var graduatedThisYear = false;
+    var isTopGraduate = character.isAcademyTopGraduate;
     if (academyPhase == AcademyPhase.enrolled &&
         newAge > GameConfig.academyEndAge) {
       academyPhase = AcademyPhase.graduated;
       graduatedThisYear = true;
+      isTopGraduate =
+          character.stats.total >= GameConfig.academyTopGraduateStatSumThreshold ||
+          (character.flags.contains('academy_exam_completed') &&
+              character.socialStatus >= GameConfig.academyTopGraduateMinStatus);
       chronicle.add(
         ChronicleEntry(
           age: newAge,
-          eventId: 'academy_graduation',
-          narrativeText:
-              '${GameConfig.academyEndAge}세의 과정을 마치고 왕립 아카데미를 졸업해 '
-              '넓은 세계로 발걸음을 내디뎠다.',
+          eventId: isTopGraduate
+              ? 'academy_top_graduation'
+              : 'academy_graduation',
+          narrativeText: isTopGraduate
+              ? '${GameConfig.academyEndAge}세의 과정을 수석으로 마치고 왕립 아카데미를 졸업했다!'
+              : '${GameConfig.academyEndAge}세의 과정을 마치고 왕립 아카데미를 졸업해 '
+                    '넓은 세계로 발걸음을 내디뎠다.',
           timestamp: now,
         ),
       );
@@ -157,14 +181,40 @@ class YearlyProgressionService {
     var agedCharacter = character.copyWith(
       age: newAge,
       academyPhase: academyPhase,
+      isAcademyTopGraduate: isTopGraduate,
       eventStates: updatedStates,
       chronicle: chronicle,
     );
 
-    // 3. 신규 연간 이벤트 1~3개 추첨
+    // 3. 연령별 성장·노화 적용
+    var ageBand = _agingService.getAgeBand(newAge);
+    var statDeltas = <StatType, double>{};
+    var naturalDeathOccurred = false;
+    if (applyAging) {
+      final aging = _agingService.applyAnnualAging(agedCharacter);
+      agedCharacter = aging.character;
+      ageBand = aging.ageBand;
+      statDeltas = aging.deltas;
+      naturalDeathOccurred = aging.naturalDeathOccurred;
+    }
+
+    if (naturalDeathOccurred) {
+      return YearAdvanceResult(
+        character: agedCharacter,
+        newEvents: const [],
+        expiredEventIds: expiredEventIds,
+        graduatedThisYear: graduatedThisYear,
+        ageBand: ageBand,
+        statDeltas: statDeltas,
+        naturalDeathOccurred: true,
+      );
+    }
+
+    // 4. 신규 연간 이벤트 1~3개 추첨
     final schedule = _scheduler.selectEventsForYear(
       character: agedCharacter,
       eventPool: eventPool,
+      accountFlags: accountFlags,
       overrideCount: overrideEventCount,
     );
     final newEventStates = _buildEventStates(
@@ -185,6 +235,8 @@ class YearlyProgressionService {
       newEvents: newEventStates,
       expiredEventIds: expiredEventIds,
       graduatedThisYear: graduatedThisYear,
+      ageBand: ageBand,
+      statDeltas: statDeltas,
     );
   }
 
@@ -199,10 +251,9 @@ class YearlyProgressionService {
             ? EventStatus.deferrable
             : EventStatus.requiredPending,
         appearedAtAge: age,
-        deadline:
-            event.deferrable && event.maxDefer != null
-                ? age + event.maxDefer!
-                : null,
+        deadline: event.deferrable && event.maxDefer != null
+            ? age + event.maxDefer!
+            : null,
       );
     }).toList();
   }

@@ -1,17 +1,20 @@
 import 'package:ethernia/app/app.dart';
+import 'package:ethernia/app/router.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
   setUp(() {
     SharedPreferences.setMockInitialValues({});
+    rootBundle.clear();
   });
 
   testWidgets(
     'Creation screen omits back button and no-modifier race badge',
     (WidgetTester tester) async {
-      await tester.pumpWidget(const EtherniaApp());
+      await tester.pumpWidget(EtherniaApp(routerConfig: AppRouter.createRouter()));
       await tester.pumpAndSettle();
 
       expect(find.text('ETHERNIA'), findsOneWidget);
@@ -40,4 +43,29 @@ void main() {
       expect(find.text('다음'), findsOneWidget);
     },
   );
+
+  testWidgets('TitleScreen opens Codex and Archive screens', (
+    WidgetTester tester,
+  ) async {
+    await tester.pumpWidget(EtherniaApp(routerConfig: AppRouter.createRouter()));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('도감'));
+    await tester.pumpAndSettle();
+    expect(find.text('도감 (0 / 12)'), findsOneWidget);
+
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('보관함'));
+    await tester.pumpAndSettle();
+    expect(find.text('보관함 (0명)'), findsOneWidget);
+
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('설정'));
+    await tester.pumpAndSettle();
+    expect(find.text('아카데미 프롤로그 기본 스킵'), findsOneWidget);
+  });
 }
