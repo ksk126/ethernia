@@ -1,0 +1,86 @@
+[
+  {
+    "id": "genius",
+    "name": "천재",
+    "description": "모든 분야의 경험치 획득량 소폭 증가",
+    "rarity": "epic",
+    "effectTags": ["exp_bonus_all"]
+  },
+  {
+    "id": "hard_worker",
+    "name": "노력가",
+    "description": "훈련 효율 증가, 성장 한계 소폭 증가",
+    "rarity": "common",
+    "effectTags": ["training_efficiency_up", "growth_cap_up"]
+  },
+  {
+    "id": "noble_bloodline",
+    "name": "귀족의 혈통",
+    "description": "초기 자금 및 사회적 지위 상승",
+    "rarity": "rare",
+    "effectTags": ["initial_gold_up", "social_status_up"]
+  },
+  {
+    "id": "mana_affinity",
+    "name": "마력 친화",
+    "description": "마법 관련 능력 성장 효율 증가",
+    "rarity": "rare",
+    "effectTags": ["magic_growth_up"]
+  },
+  {
+    "id": "sword_talent",
+    "name": "검술 재능",
+    "description": "검술 및 무력 성장 효율 증가",
+    "rarity": "rare",
+    "effectTags": ["sword_growth_up", "might_growth_up"]
+  },
+  {
+    "id": "iron_will",
+    "name": "강철의 의지",
+    "description": "정신력 및 상태 이상 저항 증가",
+    "rarity": "common",
+    "effectTags": ["mental_resist_up", "status_resist_up"]
+  },
+  {
+    "id": "lucky",
+    "name": "행운아",
+    "description": "희귀 아이템 및 특별 이벤트 발생 확률 증가",
+    "rarity": "rare",
+    "effectTags": ["rare_item_chance_up", "special_event_chance_up"]
+  },
+  {
+    "id": "charismatic_appearance",
+    "name": "매력적인 외모",
+    "description": "인물과의 호감도 형성에 유리",
+    "rarity": "common",
+    "effectTags": ["relationship_gain_up"]
+  },
+  {
+    "id": "curiosity",
+    "name": "탐구심",
+    "description": "탐험 및 도감 수집 보상 증가",
+    "rarity": "common",
+    "effectTags": ["exploration_reward_up", "codex_reward_up"]
+  },
+  {
+    "id": "indomitable_vitality",
+    "name": "불굴의 생명력",
+    "description": "체력 및 생존 능력 증가",
+    "rarity": "common",
+    "effectTags": ["vitality_up", "survival_up"]
+  },
+  {
+    "id": "calm_judgment",
+    "name": "냉철한 판단",
+    "description": "선택지 이벤트에서 유리한 결과를 얻을 확률 증가",
+    "rarity": "rare",
+    "effectTags": ["choice_check_bonus"]
+  },
+  {
+    "id": "commoner_wisdom",
+    "name": "평민의 지혜",
+    "description": "상업 및 생활 관련 이벤트에서 유리",
+    "rarity": "common",
+    "effectTags": ["commerce_event_bonus", "daily_event_bonus"]
+  }
+]

@@ -1,0 +1,20 @@
+[
+  {
+    "id": "human",
+    "name": "인간",
+    "description": "왕국 전역에서 가장 널리 살아가는 종족. 다양한 환경에 적응하며 폭넓은 인맥과 선택지를 마주합니다.",
+    "dialogueTag": "race_human"
+  },
+  {
+    "id": "elf",
+    "name": "엘프",
+    "description": "오랜 전통과 고대 지식을 품은 종족. 마법과 역사, 오래된 유적에 얽힌 시선으로 세계를 바라봅니다.",
+    "dialogueTag": "race_elf"
+  },
+  {
+    "id": "beastkin",
+    "name": "수인",
+    "description": "야생의 감각과 자유로운 기질을 지닌 종족. 거친 자연과 독특한 문화권에서 비롯된 이야기를 품습니다.",
+    "dialogueTag": "race_beastkin"
+  }
+]
