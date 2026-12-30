@@ -4,6 +4,7 @@ import '../models/chronicle_entry.dart';
 import '../models/event_definition.dart';
 import '../models/stats.dart';
 import 'aging_service.dart';
+import 'event_resolver.dart';
 import 'event_scheduler.dart';
 
 /// 다음 해 진행 결과.
@@ -41,12 +42,18 @@ class YearlyProgressionService {
   final AgingService _agingService;
 
   /// 아카데미 프롤로그를 완료하거나 스킵하고 첫 해(15세) 이벤트를 배정한다.
+  ///
+  /// [entranceExamChoiceId]가 주어지면 입학 시험을 튜토리얼 단계에서 즉시 치른 것으로
+  /// 처리(`completed`)하고 본편 1주차에는 보류 가능한(deferrable) 사건만 배치한다.
+  /// [resolvedExamCodexUnlocks]는 외부에서 도감 보상을 저장할 때 사용한다.
   Character completeAcademyPrologue({
     required Character character,
     required List<EventDefinition> eventPool,
     required bool skipped,
     String? orientationChronicleText,
     String? bonusFlag,
+    String? entranceExamChoiceId,
+    List<CodexUnlockNotice>? outExamCodexUnlocks,
     Set<String> accountFlags = const {},
     int codexCount = 0,
     int totalRuns = 1,
@@ -80,16 +87,38 @@ class YearlyProgressionService {
 
     var updated = character.copyWith(flags: flags, chronicle: chronicle);
 
-    // 입학 첫 해(15세)에 입학 시험은 무조건 필수 고정 배정한다.
-    final pinnedStates = <CharacterEventState>[];
+    // 입학 첫 해(15세) 입학 시험 처리:
+    // - 튜토리얼에서 선택지를 골랐다면 즉시 완료 처리(completed)
+    // - 스킵 등 미선택 시에는 기존처럼 requiredPending으로 15세에 고정 배정
     final hasEntranceExam = updated.eventStates.any(
       (s) => s.eventId == 'EVT_ACADEMY_ENTRANCE_EXAM_059',
     );
-    if (!hasEntranceExam) {
-      final hasExamDef = eventPool.any(
-        (e) => e.eventId == 'EVT_ACADEMY_ENTRANCE_EXAM_059',
-      );
-      if (hasExamDef) {
+    EventDefinition? examDef;
+    for (final e in eventPool) {
+      if (e.eventId == 'EVT_ACADEMY_ENTRANCE_EXAM_059') {
+        examDef = e;
+        break;
+      }
+    }
+
+    final pinnedStates = <CharacterEventState>[];
+    if (!hasEntranceExam && examDef != null) {
+      if (entranceExamChoiceId != null) {
+        final chosen = examDef.choices.firstWhere(
+          (c) => c.choiceId == entranceExamChoiceId,
+          orElse: () => examDef!.choices.first,
+        );
+        final examRes = EventResolver().resolveChoice(
+          character: updated,
+          event: examDef,
+          choice: chosen,
+          timestamp: now,
+        );
+        updated = examRes.character.copyWith(
+          flags: {...examRes.character.flags, 'academy_exam_completed'},
+        );
+        outExamCodexUnlocks?.addAll(examRes.codexUnlocks);
+      } else {
         pinnedStates.add(
           CharacterEventState(
             eventId: 'EVT_ACADEMY_ENTRANCE_EXAM_059',
@@ -100,8 +129,14 @@ class YearlyProgressionService {
       }
     }
 
-    // 입학 첫 해(15세)의 연간 이벤트가 아직 없으면 즉시 배정한다.
-    if (updated.currentYearEvents.isEmpty) {
+    // 입학 첫 해(15세)의 추가 연간 이벤트가 아직 없으면 배정한다.
+    // (입학 시험이 이미 같은 해 필수 슬롯을 차지하므로 필수 이벤트가 중복 배정되지 않는다.)
+    final hasExtraFirstYearEvent = updated.eventStates.any(
+      (s) =>
+          s.appearedAtAge == updated.age &&
+          s.eventId != 'EVT_ACADEMY_ENTRANCE_EXAM_059',
+    );
+    if (!hasExtraFirstYearEvent) {
       final schedule = _scheduler.selectEventsForYear(
         character: updated.copyWith(
           eventStates: [...updated.eventStates, ...pinnedStates],

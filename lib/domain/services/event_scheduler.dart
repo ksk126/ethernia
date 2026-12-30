@@ -193,10 +193,23 @@ class EventScheduler {
     }
 
     // 2. 남은 슬롯을 가중치 기반 무작위 추첨으로 채움
+    // 같은 해에 필수 이벤트(deferrable == false)가 2개 이상 동시에 뜨지 않도록 제한한다.
+    // (입학 첫 해 15세에는 입학 시험이 이미 그 해 필수 자리를 차지한 것으로 간주)
+    final hasRequiredThisYear =
+        character.eventStates.any(
+          (state) =>
+              state.appearedAtAge == character.age &&
+              (state.status == EventStatus.requiredPending ||
+                  state.eventId == 'EVT_ACADEMY_ENTRANCE_EXAM_059'),
+        ) ||
+        selected.any((e) => !e.deferrable);
+
+    var requiredPicked = hasRequiredThisYear;
     final remainingPool = eventPool
         .where(
           (event) =>
               event.weight > 0 &&
+              (!requiredPicked || event.deferrable) &&
               isEligible(
                 character,
                 event,
@@ -212,6 +225,10 @@ class EventScheduler {
       final picked = _pickWeighted(remainingPool);
       selected.add(picked);
       remainingPool.remove(picked);
+      if (!picked.deferrable && !requiredPicked) {
+        requiredPicked = true;
+        remainingPool.removeWhere((e) => !e.deferrable);
+      }
     }
 
     return EventScheduleResult(

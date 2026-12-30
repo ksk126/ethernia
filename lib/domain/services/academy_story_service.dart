@@ -18,7 +18,7 @@ enum AcademyStoryCategory {
   final String label;
 }
 
-/// 아카데미 스토리 단계 해금 조건 (능력치·지위·자금·호감도·플래그·학년·대기 일수).
+/// 아카데미 스토리 단계 해금 조건 (능력치·지위·자금·호감도·교수/친구 유대·플래그·성적표·학년·대기 일수).
 class AcademyStageCondition {
   const AcademyStageCondition({
     this.minYear,
@@ -26,6 +26,11 @@ class AcademyStageCondition {
     this.minSocialStatus,
     this.minGold,
     this.minRelationships = const {},
+    this.minAnyProfessorRelationship,
+    this.minAnyFriendRelationship,
+    this.minTotalPositiveRelationships,
+    this.minCompletedEvents,
+    this.minReportCards,
     this.requiredFlags = const [],
     this.minDaysSinceLastStep = 60,
   });
@@ -35,8 +40,30 @@ class AcademyStageCondition {
   final int? minSocialStatus;
   final int? minGold;
   final Map<String, int> minRelationships;
+  final int? minAnyProfessorRelationship;
+  final int? minAnyFriendRelationship;
+  final int? minTotalPositiveRelationships;
+  final int? minCompletedEvents;
+  final int? minReportCards;
   final List<String> requiredFlags;
   final int minDaysSinceLastStep;
+
+  static const Set<String> professorNpcIds = {
+    'npc_leonhardt',
+    'npc_seria',
+    'npc_garen',
+    'npc_isabel',
+    'npc_dwornell',
+    'npc_laila',
+  };
+
+  static const Set<String> friendNpcIds = {
+    'npc_rival',
+    'npc_elena',
+    'npc_aiden',
+    'npc_miria',
+    'npc_kyle',
+  };
 
   static const Map<String, String> _npcLabels = {
     'npc_rival': '라이벌 동기',
@@ -53,6 +80,13 @@ class AcademyStageCondition {
     'npc_aria': '아리아',
     'npc_librarian': '사서',
   };
+
+  static const Map<String, String> _flagLabels = {
+    'academy_problem_solved': '교내 문제 해결 경험 1회',
+    'academy_experienced_failure': '수업·실습·시험 실패 경험 1회',
+  };
+
+  static String npcLabel(String id) => _npcLabels[id] ?? id;
 
   List<String> describeUnmet(Character character, String trackId) {
     final unmet = <String>[];
@@ -76,13 +110,52 @@ class AcademyStageCondition {
     for (final entry in minRelationships.entries) {
       final cur = character.relationships[entry.key] ?? 0;
       if (cur < entry.value) {
-        final name = _npcLabels[entry.key] ?? entry.key;
-        unmet.add('$name 호감도 $cur/${entry.value}');
+        unmet.add('${npcLabel(entry.key)} 호감도 $cur/${entry.value}');
+      }
+    }
+    if (minAnyProfessorRelationship != null) {
+      var best = 0;
+      for (final id in professorNpcIds) {
+        final v = character.relationships[id] ?? 0;
+        if (v > best) best = v;
+      }
+      if (best < minAnyProfessorRelationship!) {
+        unmet.add('교수 호감도 $best/$minAnyProfessorRelationship');
+      }
+    }
+    if (minAnyFriendRelationship != null) {
+      var best = 0;
+      for (final id in friendNpcIds) {
+        final v = character.relationships[id] ?? 0;
+        if (v > best) best = v;
+      }
+      if (best < minAnyFriendRelationship!) {
+        unmet.add('동기 호감도 $best/$minAnyFriendRelationship');
+      }
+    }
+    if (minTotalPositiveRelationships != null) {
+      final count = character.relationships.values.where((v) => v > 0).length;
+      if (count < minTotalPositiveRelationships!) {
+        unmet.add('친한 인물 $count/$minTotalPositiveRelationships명');
+      }
+    }
+    if (minCompletedEvents != null) {
+      final completed = character.eventStates
+          .where((s) => s.status == EventStatus.completed)
+          .length;
+      if (completed < minCompletedEvents!) {
+        unmet.add('사건 해결 $completed/$minCompletedEvents회');
+      }
+    }
+    if (minReportCards != null) {
+      final count = character.reportCards.length;
+      if (count < minReportCards!) {
+        unmet.add('학기 성적표 $count/$minReportCards회');
       }
     }
     for (final flag in requiredFlags) {
       if (!character.flags.contains(flag)) {
-        unmet.add('선행 사건 완료 필요');
+        unmet.add(_flagLabels[flag] ?? '선행 사건 완료 필요');
       }
     }
     final lastDay = character.academyStoryLastDay[trackId];
@@ -505,15 +578,18 @@ class AcademyStoryService {
     int s4Status = 2,
     int s5Status = 3,
     double finalThreshold = 16,
+    AcademyStageCondition? s1Condition,
   }) {
     return [
       AcademyStoryStage(
         title: s1Title,
         description: s1Desc,
-        condition: AcademyStageCondition(
-          minStats: {primaryStat: 10},
-          minDaysSinceLastStep: 0,
-        ),
+        condition: s1Condition ??
+            AcademyStageCondition(
+              minStats: {primaryStat: 12},
+              minRelationships: {npcId: 2},
+              minDaysSinceLastStep: 0,
+            ),
         durationDays: 3,
         passionCost: 5,
         choices: [
@@ -645,6 +721,7 @@ class AcademyStoryService {
         s1ResB: '품격 있는 대답으로 동기들의 호감을 샀다.',
         c1: const AcademyStageCondition(
           minStats: {StatType.intelligence: 11},
+          minReportCards: 1,
           minDaysSinceLastStep: 0,
         ),
         s2Title: '2단계: 교수의 특별 과제',
@@ -699,6 +776,7 @@ class AcademyStoryService {
         s1ResB: '성실한 태도에 좋은 인상을 남겼다.',
         c1: const AcademyStageCondition(
           minStats: {StatType.wisdom: 11},
+          minRelationships: {'npc_leonhardt': 4},
           minDaysSinceLastStep: 0,
         ),
         s2Title: '2단계: 연구실 문헌 정리',
@@ -909,6 +987,11 @@ class AcademyStoryService {
         s3Gold: 35,
         s4Status: 3,
         s5Status: 4,
+        s1Condition: const AcademyStageCondition(
+          minSocialStatus: 2,
+          minRelationships: {'npc_kyle': 2},
+          minDaysSinceLastStep: 0,
+        ),
       ),
     ),
     AcademyStoryTrack(
@@ -936,6 +1019,11 @@ class AcademyStoryService {
         codexCategory: 'character',
         s4Status: 2,
         s5Status: 3,
+        s1Condition: const AcademyStageCondition(
+          minAnyFriendRelationship: 2,
+          minTotalPositiveRelationships: 2,
+          minDaysSinceLastStep: 0,
+        ),
       ),
     ),
     AcademyStoryTrack(
@@ -953,7 +1041,9 @@ class AcademyStoryService {
         s1ChoiceB: '규칙서를 펼쳐 공정한 기준을 짚어 준다',
         s1ResB: '명쾌한 해석으로 다툼을 가라앉혔다.',
         c1: const AcademyStageCondition(
-          minStats: {StatType.wisdom: 11},
+          minStats: {StatType.wisdom: 12},
+          minSocialStatus: 1,
+          minAnyFriendRelationship: 2,
           minDaysSinceLastStep: 0,
         ),
         s2Title: '2단계: 동아리 간 예산 분쟁',
@@ -1006,7 +1096,8 @@ class AcademyStoryService {
         s1ChoiceB: '솔직한 포부를 밝혀 깊은 인상을 남긴다',
         s1ResB: '당당한 태도에 가문 연회 소식을 귀띔해 주었다.',
         c1: const AcademyStageCondition(
-          minSocialStatus: 1,
+          minSocialStatus: 3,
+          minRelationships: {'npc_kyle': 2},
           minDaysSinceLastStep: 0,
         ),
         s2Title: '2단계: 가문 심부름과 시험',
@@ -1062,7 +1153,12 @@ class AcademyStoryService {
         s1ResA: '담당 교수들이 성실한 태도를 눈여겨보기 시작했다.',
         s1ChoiceB: '어려운 부분은 동기들과 함께 정리한다',
         s1ResB: '배려심 있는 태도가 좋은 평판으로 이어졌다.',
-        c1: const AcademyStageCondition(minDaysSinceLastStep: 0),
+        c1: const AcademyStageCondition(
+          minStats: {StatType.wisdom: 11},
+          minAnyProfessorRelationship: 2,
+          minCompletedEvents: 1,
+          minDaysSinceLastStep: 0,
+        ),
         s2Title: '2단계: 부정행위 목격',
         s2Desc: '시험 직전, 옆자리 생도가 답안지를 몰래 숨기는 모습을 보았다.',
         s2ChoiceA: '원칙을 지키면서도 공정하게 문제를 바로잡는다',
@@ -1110,7 +1206,10 @@ class AcademyStoryService {
         s1ResA: '숨겨 둔 장비를 단숨에 찾아내 이름을 알렸다!',
         s1ChoiceB: '목격자들을 차분히 탐문한다',
         s1ResB: '사소한 증언을 모아 진상을 밝혀냈다.',
-        c1: const AcademyStageCondition(minDaysSinceLastStep: 0),
+        c1: const AcademyStageCondition(
+          requiredFlags: ['academy_problem_solved'],
+          minDaysSinceLastStep: 0,
+        ),
         s2Title: '2단계: 실종된 실습생 수색',
         s2Desc: '뒷산 채집 실습 중 연락이 끊긴 생도를 찾아 나서야 한다.',
         s2ChoiceA: '날카로운 관찰력으로 험한 숲길을 수색한다',
@@ -1159,7 +1258,7 @@ class AcademyStoryService {
         s1ChoiceB: '끝나고 함께 따뜻한 간식을 먹는다',
         s1ResB: '소소한 웃음이 하루의 피로를 씻어 주었다.',
         c1: const AcademyStageCondition(
-          minRelationships: {'npc_elena': 1},
+          minRelationships: {'npc_elena': 3},
           minDaysSinceLastStep: 0,
         ),
         s2Title: '2단계: 숨겨 둔 고민',
@@ -1209,7 +1308,10 @@ class AcademyStoryService {
         s1ResA: '쓰지만 분명한 출발점에 다시 섰다.',
         s1ChoiceB: '교수에게 찾아가 기초부터 다시 배우겠다고 청한다',
         s1ResB: '꺾이지 않는 태도에 교수가 진지하게 응했다.',
-        c1: const AcademyStageCondition(minDaysSinceLastStep: 0),
+        c1: const AcademyStageCondition(
+          requiredFlags: ['academy_experienced_failure'],
+          minDaysSinceLastStep: 0,
+        ),
         s2Title: '2단계: 특별 보충 수련',
         s2Desc: '남들이 쉬는 시간에도 약점을 메우기 위해 이를 악물고 버틴다.',
         s2ChoiceA: '끝까지 포기하지 않고 일과를 완주한다',
@@ -1259,7 +1361,8 @@ class AcademyStoryService {
         s1ChoiceB: '목록의 제목만 조용히 기억해 둔다',
         s1ResB: '왕국 건국 이전의 비밀 키워드를 얻었다.',
         c1: const AcademyStageCondition(
-          minStats: {StatType.intelligence: 12},
+          minStats: {StatType.intelligence: 13},
+          minAnyProfessorRelationship: 2,
           minDaysSinceLastStep: 0,
         ),
         s2Title: '2단계: 고대 문자 해독',
@@ -1313,7 +1416,8 @@ class AcademyStoryService {
         s1ChoiceB: '다음 날을 위해 경로를 머릿속에 새긴다',
         s1ResB: '야간 교정의 사각지대를 파악했다.',
         c1: const AcademyStageCondition(
-          minStats: {StatType.dexterity: 12},
+          minStats: {StatType.dexterity: 13},
+          minCompletedEvents: 2,
           minDaysSinceLastStep: 0,
         ),
         s2Title: '2단계: 지하 통로의 비밀 모임',
@@ -1365,7 +1469,8 @@ class AcademyStoryService {
         s1ResB: '아무도 눈치채지 못한 채 귀한 단서를 확보했다.',
         c1: const AcademyStageCondition(
           minYear: 2,
-          minStats: {StatType.intelligence: 13},
+          minStats: {StatType.intelligence: 14},
+          minAnyProfessorRelationship: 3,
           minDaysSinceLastStep: 0,
         ),
         s2Title: '2단계: 숨겨진 실험 좌표',
@@ -1420,7 +1525,8 @@ class AcademyStoryService {
         s1ChoiceB: '생도들의 불편 사항을 정리해 제안한다',
         s1ResB: '현장 감각이 뛰어나다는 호평을 들었다.',
         c1: const AcademyStageCondition(
-          minSocialStatus: 1,
+          minSocialStatus: 2,
+          minAnyFriendRelationship: 2,
           minDaysSinceLastStep: 0,
         ),
         s2Title: '2단계: 학교 운영 안건 통과',
@@ -1473,7 +1579,11 @@ class AcademyStoryService {
         s1ResA: '분위기가 한층 살아나며 팀의 에이스로 떠올랐다!',
         s1ChoiceB: '예산과 물자 조달을 완벽하게 정리한다',
         s1ResB: '든든한 기획력으로 신뢰를 얻었다.',
-        c1: const AcademyStageCondition(minDaysSinceLastStep: 0),
+        c1: const AcademyStageCondition(
+          minSocialStatus: 1,
+          minAnyFriendRelationship: 2,
+          minDaysSinceLastStep: 0,
+        ),
         s2Title: '2단계: 상인 협찬 유치',
         s2Desc: '아르카디아 상인들과 협상해 축제 물자와 홍보비를 따내야 한다.',
         s2ChoiceA: '화려한 홍보 계획으로 협찬을 이끌어낸다',
@@ -1524,7 +1634,8 @@ class AcademyStoryService {
         s1ResB: '밤마다 약해지는 균열의 패턴을 파악했다.',
         c1: const AcademyStageCondition(
           minYear: 2,
-          minStats: {StatType.wisdom: 12},
+          minStats: {StatType.wisdom: 13},
+          requiredFlags: ['academy_problem_solved'],
           minDaysSinceLastStep: 0,
         ),
         s2Title: '2단계: 지하 결계실 진입',
@@ -1892,7 +2003,7 @@ class AcademyStoryService {
       if (aProg != bProg) return aProg.compareTo(bProg);
       return a.unmetConditions.length.compareTo(b.unmetConditions.length);
     });
-    return list.take(3).toList();
+    return list.take(5).toList();
   }
 
   ({AcademyStoryTrack track, AcademyStoryStage stage})? findStage(

@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../../domain/services/academy_story_service.dart';
 import '../../domain/services/weekly_simulation_service.dart';
 
 /// 주간(7일) 진행을 전투씬처럼 하루씩 재생하고, 돌발 선택지가 뜨면 일시 정지해 입력을 받는 위젯.
@@ -206,7 +207,9 @@ class _WeeklyTimelineViewState extends State<WeeklyTimelineView> {
                 ),
                 if (current.statDeltas.isNotEmpty ||
                     current.goldDelta != 0 ||
-                    current.passionDelta != 0) ...[
+                    current.passionDelta != 0 ||
+                    current.socialDelta != 0 ||
+                    current.relationshipDeltas.isNotEmpty) ...[
                   const SizedBox(height: 6),
                   Wrap(
                     spacing: 6,
@@ -221,6 +224,21 @@ class _WeeklyTimelineViewState extends State<WeeklyTimelineView> {
                               : const Color(0xFFD97757),
                         ),
                       ),
+                      ...current.relationshipDeltas.entries.map(
+                        (e) => _MiniBadge(
+                          label:
+                              '${AcademyStageCondition.npcLabel(e.key)} ${e.value >= 0 ? '+' : ''}${e.value}',
+                          color: e.value >= 0
+                              ? const Color(0xFFF2A7C6)
+                              : const Color(0xFFD97757),
+                        ),
+                      ),
+                      if (current.socialDelta != 0)
+                        _MiniBadge(
+                          label:
+                              '지위 ${current.socialDelta >= 0 ? '+' : ''}${current.socialDelta}',
+                          color: const Color(0xFF8AA4D6),
+                        ),
                       if (current.passionDelta != 0)
                         _MiniBadge(
                           label:

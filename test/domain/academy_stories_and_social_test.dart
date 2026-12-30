@@ -73,6 +73,57 @@ void main() {
       expect(examState.status, EventStatus.requiredPending);
       expect(examState.appearedAtAge, 15);
     });
+
+    test('completes entrance exam inside tutorial and prevents colliding required events', () async {
+      final events = await ContentRepository().loadEvents();
+      final dwornell = events.firstWhere(
+        (e) => e.eventId == 'EVT_ACADEMY_PROF_DWORNELL_053',
+      );
+      expect(dwornell.deferrable, isTrue);
+
+      // 튜토리얼로 입학 시험까지 완료한 경우: 입학 시험은 completed, 1주차 추가 필수 사건 없음
+      final codexNotices = <CodexUnlockNotice>[];
+      for (var seed = 1; seed <= 30; seed++) {
+        final service = YearlyProgressionService(
+          scheduler: EventScheduler(randomProvider: RandomProvider(seed)),
+        );
+        final afterTutorial = service.completeAcademyPrologue(
+          character: _makeStudent(age: 15),
+          eventPool: events,
+          skipped: false,
+          entranceExamChoiceId: 'exam_rescue',
+          outExamCodexUnlocks: seed == 1 ? codexNotices : null,
+          overrideFirstYearCount: 3,
+        );
+        final examState = afterTutorial.eventStates.firstWhere(
+          (s) => s.eventId == 'EVT_ACADEMY_ENTRANCE_EXAM_059',
+        );
+        expect(examState.status, EventStatus.completed);
+        expect(afterTutorial.flags, contains('academy_exam_completed'));
+        final reqCount = afterTutorial.eventStates
+            .where((s) => s.status == EventStatus.requiredPending)
+            .length;
+        expect(reqCount, 0);
+      }
+      expect(codexNotices.any((n) => n.entryId == 'npc_elena'), isTrue);
+
+      // 스킵해서 입학 시험이 requiredPending으로 남더라도 다른 필수 사건이 함께 뜨지 않음
+      for (var seed = 1; seed <= 30; seed++) {
+        final service = YearlyProgressionService(
+          scheduler: EventScheduler(randomProvider: RandomProvider(seed)),
+        );
+        final afterSkip = service.completeAcademyPrologue(
+          character: _makeStudent(age: 15),
+          eventPool: events,
+          skipped: true,
+          overrideFirstYearCount: 3,
+        );
+        final reqCount = afterSkip.eventStates
+            .where((s) => s.status == EventStatus.requiredPending)
+            .length;
+        expect(reqCount, 1);
+      }
+    });
   });
 
   group('Affinity, social status, and graduation title perks', () {
@@ -311,6 +362,76 @@ void main() {
         expect(availableIds, isNot(contains(otherMajor)));
         expect(lockedIds, isNot(contains(otherMajor)));
       }
+    });
+
+    test('gates stage 1 of academy stories until prerequisites are earned', () {
+      const service = AcademyStoryService();
+      final newcomer = _makeStudent(month: 3);
+      // 갓 입학한 신입생은 즉시 열린 스토리가 없어야 한다.
+      expect(service.availableStagesFor(newcomer), isEmpty);
+
+      // 교수의 총애: 레온하르트 호감도 4 + 지혜 11 이상일 때 열림
+      final scholar = newcomer.copyWith(
+        stats: const Stats(
+          strength: 10,
+          vitality: 10,
+          dexterity: 10,
+          intelligence: 10,
+          wisdom: 11,
+        ),
+        relationships: const {'npc_leonhardt': 3},
+      );
+      expect(
+        service
+            .availableStagesFor(scholar)
+            .any((e) => e.track.id == 'story_disciple'),
+        isFalse,
+      );
+      final scholarUnlocked = scholar.copyWith(
+        relationships: const {'npc_leonhardt': 4},
+      );
+      expect(
+        service
+            .availableStagesFor(scholarUnlocked)
+            .any((e) => e.track.id == 'story_disciple'),
+        isTrue,
+      );
+
+      // 명문가의 인연: 지위 3 + 카일 호감도 2 이상일 때 열림
+      final nobleLow = newcomer.copyWith(
+        socialStatus: 2,
+        relationships: const {'npc_kyle': 2},
+      );
+      expect(
+        service
+            .availableStagesFor(nobleLow)
+            .any((e) => e.track.id == 'story_noble_patron'),
+        isFalse,
+      );
+      final nobleHigh = nobleLow.copyWith(socialStatus: 3);
+      expect(
+        service
+            .availableStagesFor(nobleHigh)
+            .any((e) => e.track.id == 'story_noble_patron'),
+        isTrue,
+      );
+
+      // 아카데미의 해결사: 문제를 처음 해결해야 열림
+      expect(
+        service
+            .availableStagesFor(newcomer)
+            .any((e) => e.track.id == 'story_problem_solver'),
+        isFalse,
+      );
+      final solver = newcomer.copyWith(
+        flags: const {'academy_problem_solved'},
+      );
+      expect(
+        service
+            .availableStagesFor(solver)
+            .any((e) => e.track.id == 'story_problem_solver'),
+        isTrue,
+      );
     });
 
     test('restores legacy character JSON without academy story/title fields', () {

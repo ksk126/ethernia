@@ -329,12 +329,32 @@ class _YearlyProgressScreenState extends State<YearlyProgressScreen> {
       }
     }
 
-    final updatedCharacter = earnedCodexCurrency == 0
-        ? result.character
-        : result.character.copyWith(
-            codexCurrencyEarned:
-                result.character.codexCurrencyEarned + earnedCodexCurrency,
-          );
+    final updatedFlags = Set<String>.from(result.character.flags);
+    if (result.character.academyPhase == AcademyPhase.enrolled) {
+      final lastEventId = result.character.chronicle.isNotEmpty
+          ? result.character.chronicle.last.eventId
+          : '';
+      if (lastEventId != 'EVT_ACADEMY_ENTRANCE_EXAM_059' &&
+          result.checkPassed != false) {
+        if (lastEventId == 'EVT_ACADEMY_LOST_FAMILIAR_089' ||
+            lastEventId == 'EVT_ACADEMY_PROF_DWORNELL_053' ||
+            lastEventId == 'EVT_FOREST_SLIME_013' ||
+            lastEventId == 'EVT_ACADEMY_ENGINEER_004' ||
+            lastEventId == 'EVT_ACADEMY_CHAPEL_005' ||
+            (battleResult != null && battleResult.isVictory)) {
+          updatedFlags.add('academy_problem_solved');
+        }
+      }
+      if (result.checkPassed == false) {
+        updatedFlags.add('academy_experienced_failure');
+      }
+    }
+
+    final updatedCharacter = result.character.copyWith(
+      flags: updatedFlags,
+      codexCurrencyEarned:
+          result.character.codexCurrencyEarned + earnedCodexCurrency,
+    );
 
     if (result.terminatesRun) {
       final finalStatus = result.triggeredEndingId != null
@@ -487,8 +507,8 @@ class _YearlyProgressScreenState extends State<YearlyProgressScreen> {
         options.addAll(
           _weeklyService.buildCourseOptions(character, _academyService),
         );
-        // 수업 외 사교·동아리·아르바이트·휴식 교내 일상 활동 추가
-        options.addAll(_weeklyService.buildCampusOptions(character));
+        // 수업 외 교수 질문·민원 해결·사교·동아리·아르바이트·휴식 확장 교내 활동 추가
+        options.addAll(_weeklyService.buildAcademyCampusOptions(character));
       }
       // 해금 조건을 충족한 아카데미 스토리 단계를 이번 주 일정 선택지에 통합한다.
       // (별도 무료 버튼 대신 시간과 열정을 소모해 수업·사교·휴식과 경쟁)
@@ -1106,9 +1126,20 @@ class _YearlyProgressScreenState extends State<YearlyProgressScreen> {
     var social = character.socialStatus;
     var passion = character.passion;
     final inventory = List<String>.from(character.inventory);
+    final relationships = Map<String, int>.from(character.relationships);
+    final flags = Set<String>.from(character.flags);
+    final hasPopular = character.academyTitles.contains('title_popular_student');
     var account = await _saveRepository.loadAccountProgress();
     var earnedCodexCurrency = 0;
     final codexNotes = <String>[];
+
+    void applyRelDeltas(Map<String, int> deltas) {
+      for (final entry in deltas.entries) {
+        var delta = entry.value;
+        if (delta > 0 && hasPopular) delta += 1;
+        relationships[entry.key] = (relationships[entry.key] ?? 0) + delta;
+      }
+    }
 
     for (final step in plan.steps) {
       for (final entry in step.statDeltas.entries) {
@@ -1120,6 +1151,8 @@ class _YearlyProgressScreenState extends State<YearlyProgressScreen> {
         GameConfig.minPassion,
         GameConfig.maxPassion,
       );
+      applyRelDeltas(step.relationshipDeltas);
+      flags.addAll(step.flagsToSet);
       if (step.codexHintId != null && step.codexHintCategory != null) {
         final def = content.findCodexDefinition(step.codexHintId!);
         final outcome = _codexService.unlockOrAdvanceWithReward(
@@ -1151,6 +1184,27 @@ class _YearlyProgressScreenState extends State<YearlyProgressScreen> {
         GameConfig.minPassion,
         GameConfig.maxPassion,
       );
+      applyRelDeltas(mc.relationshipDeltas);
+      flags.addAll(mc.flagsToSet);
+      if (mc.codexId != null && mc.codexCategory != null) {
+        final def = content.findCodexDefinition(mc.codexId!);
+        final outcome = _codexService.unlockOrAdvanceWithReward(
+          account: account,
+          entryId: mc.codexId!,
+          category: CodexCategory.fromId(mc.codexCategory!),
+          discoverer: character,
+          historyNote: '${character.age}세 수업·일정 중 인연',
+          advanceIfUnlocked: true,
+          definition: def,
+        );
+        account = outcome.account;
+        if (outcome.currencyEarned > 0) {
+          earnedCodexCurrency += outcome.currencyEarned;
+          codexNotes.add(
+            '도감 완성 [${def?.title ?? mc.codexId}] +${outcome.currencyEarned}',
+          );
+        }
+      }
       if (mc.itemAdd != null) {
         inventory.add(mc.itemAdd!);
       }
@@ -1165,6 +1219,8 @@ class _YearlyProgressScreenState extends State<YearlyProgressScreen> {
       socialStatus: social,
       passion: passion,
       inventory: inventory,
+      relationships: relationships,
+      flags: flags,
       codexCurrencyEarned: character.codexCurrencyEarned + earnedCodexCurrency,
       clearLastSeasonBanner: !plan.enteredMarchNewYear,
     );
@@ -1176,7 +1232,11 @@ class _YearlyProgressScreenState extends State<YearlyProgressScreen> {
     // 번아웃(열정 20 이하) 발동 시 한 달(30일)을 통째로 날리고 시험 결시 처리!
     if (updated.passion <= GameConfig.burnoutPassionThreshold) {
       final penalty = _weeklyService.applyBurnoutPenalty(updated);
-      updated = penalty.character;
+      updated = penalty.character.copyWith(
+        flags: updated.academyPhase == AcademyPhase.enrolled
+            ? {...penalty.character.flags, 'academy_experienced_failure'}
+            : penalty.character.flags,
+      );
       crossedYear = crossedYear || penalty.crossedYearBoundary;
       enteredMarch = enteredMarch || penalty.enteredMarchNewYear;
       final examLine = penalty.failedExamTitles.isEmpty
@@ -1976,8 +2036,16 @@ class _YearlyProgressScreenState extends State<YearlyProgressScreen> {
                                 final updatedScores = Map<String, int>.from(
                                   character.examScores,
                                 )..[pendingExam.examKey] = eval.score;
+                                final updatedFlags =
+                                    Set<String>.from(character.flags);
+                                if (eval.score < 52) {
+                                  updatedFlags.add(
+                                    'academy_experienced_failure',
+                                  );
+                                }
                                 final updated = character.copyWith(
                                   examScores: updatedScores,
+                                  flags: updatedFlags,
                                   passion: (character.passion +
                                           eval.passionDelta)
                                       .clamp(
