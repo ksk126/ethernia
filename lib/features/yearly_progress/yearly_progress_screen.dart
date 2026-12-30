@@ -10,15 +10,21 @@ import '../../domain/models/character.dart';
 import '../../domain/models/event_definition.dart';
 import '../../domain/models/monster.dart';
 import '../../domain/models/stats.dart';
+import '../../domain/services/academy_service.dart';
+import '../../domain/services/aging_service.dart';
 import '../../domain/services/battle_resolver.dart';
 import '../../domain/services/codex_service.dart';
 import '../../domain/services/event_resolver.dart';
+import '../../domain/services/event_scheduler.dart';
+import '../../domain/services/job_advancement_service.dart';
 import '../../domain/services/reincarnation_service.dart';
 import '../../domain/services/reincarnation_shop_service.dart';
 import '../../domain/services/reincarnation_tips.dart';
 import '../../domain/services/run_ending_service.dart';
+import '../../domain/services/weekly_simulation_service.dart';
 import '../../domain/services/yearly_progression_service.dart';
 import '../battle/battle_stage_view.dart';
+import 'weekly_timeline_view.dart';
 
 /// 연간 진행 및 이벤트 처리 화면 (구상안 6장, 7장, 9장, 11장, 14.2).
 class YearlyProgressScreen extends StatefulWidget {
@@ -48,12 +54,18 @@ class _YearlyProgressScreenState extends State<YearlyProgressScreen> {
       ReincarnationService();
   static const ReincarnationShopService _shopService =
       ReincarnationShopService();
+  static const AcademyService _academyService = AcademyService();
+  static const JobAdvancementService _promotionService =
+      JobAdvancementService();
 
   late final SaveRepository _saveRepository;
   late final ContentRepository _contentRepository;
   late final EventResolver _eventResolver;
   late final BattleResolver _battleResolver;
   late final YearlyProgressionService _progressionService;
+  final WeeklySimulationService _weeklyService = WeeklySimulationService();
+  final AgingService _agingService = AgingService();
+  final EventScheduler _eventScheduler = EventScheduler();
 
   Character? _character;
   AccountProgress? _account;
@@ -61,6 +73,12 @@ class _YearlyProgressScreenState extends State<YearlyProgressScreen> {
   String? _error;
   bool _isBusy = false;
   String? _lastAgingSummary;
+
+  // 주간 일정 · 아카데미 시간표 · 방학 상태
+  final List<WeeklyActivityOption> _selectedActivities = [];
+  final List<String> _draftTimetableIds = [];
+  String? _draftBreakActivityId;
+  WeeklySimulationPlan? _activeWeekPlan;
 
   @override
   void initState() {
@@ -432,6 +450,494 @@ class _YearlyProgressScreenState extends State<YearlyProgressScreen> {
     }
   }
 
+  List<WeeklyActivityOption> _buildWeeklyOptions(
+    Character character,
+    GameContentBundle content,
+  ) {
+    final options = <WeeklyActivityOption>[];
+
+    // 1. 아카데미 학기 중: 선택한 시간표 수업 / 방학 중: 집중 활동
+    if (character.academyPhase == AcademyPhase.enrolled) {
+      if (character.academyTerm.isBreak) {
+        final chosenBreak = character.activeBreakActivityId == null
+            ? null
+            : _academyService.findBreakActivity(
+                character.activeBreakActivityId!,
+              );
+        if (chosenBreak != null) {
+          options.add(
+            WeeklyActivityOption(
+              id: chosenBreak.id,
+              title: chosenBreak.title,
+              description: chosenBreak.description,
+              type: WeeklyActivityType.breakFocus,
+              durationDays: 4,
+              primaryStat: chosenBreak.focusStat,
+              successChance: 0.65,
+              codexHintId: chosenBreak.codexTargetId,
+              codexHintCategory: chosenBreak.codexTargetCategory,
+              goldRewardOnSuccess: chosenBreak.goldBonus,
+            ),
+          );
+        }
+      } else {
+        options.addAll(
+          _weeklyService.buildCourseOptions(character, _academyService),
+        );
+      }
+    } else {
+      // 2. 졸업 후(및 전직 진행 중): 성장 활동 (선택 시 일상 이벤트 배타)
+      options.addAll(WeeklySimulationService.standardGrowthActivities);
+    }
+
+    // 3. 미완료 이벤트 (장기 7일 / 일상 3일)
+    final pendingStates = [
+      ...character.deferredEvents,
+      ...character.currentYearEvents.where((e) => e.isPending),
+    ];
+    final seenEventIds = <String>{};
+    for (final state in pendingStates) {
+      if (!seenEventIds.add(state.eventId)) continue;
+      final def = content.findEvent(state.eventId);
+      if (def == null) continue;
+      final isLong =
+          def.category == EventCategory.adventure ||
+          def.category == EventCategory.special ||
+          def.category == EventCategory.crisis;
+      options.add(
+        WeeklyActivityOption(
+          id: 'evt_${def.eventId}',
+          title: def.title,
+          description: isLong
+              ? '[장기 7일 · 단독 선택] ${def.description}'
+              : '[3일] ${def.description}',
+          type: isLong
+              ? WeeklyActivityType.longEvent
+              : WeeklyActivityType.daily,
+          durationDays: isLong ? GameConfig.daysPerWeek : 3,
+          linkedEventId: def.eventId,
+          isRequired: state.status == EventStatus.requiredPending,
+        ),
+      );
+    }
+
+    return options;
+  }
+
+  void _toggleWeeklyActivity(WeeklyActivityOption option) {
+    setState(() {
+      final idx = _selectedActivities.indexWhere((a) => a.id == option.id);
+      if (idx >= 0) {
+        _selectedActivities.removeAt(idx);
+        return;
+      }
+      if (_weeklyService.canSelectTogether(_selectedActivities, option)) {
+        _selectedActivities.add(option);
+      }
+    });
+  }
+
+  Future<void> _confirmTimetable() async {
+    final character = _character;
+    if (character == null || _draftTimetableIds.isEmpty) return;
+    final updated = character.copyWith(
+      timetableTermKey: character.termKey,
+      timetableCourseIds: List<String>.from(_draftTimetableIds),
+    );
+    await _saveRepository.saveCurrentCharacter(updated);
+    if (!mounted) return;
+    setState(() {
+      _character = updated;
+      _draftTimetableIds.clear();
+      _selectedActivities.clear();
+    });
+  }
+
+  Future<void> _confirmBreakActivity() async {
+    final character = _character;
+    if (character == null || _draftBreakActivityId == null) return;
+    final updated = character.copyWith(
+      timetableTermKey: character.termKey,
+      activeBreakActivityId: _draftBreakActivityId,
+    );
+    await _saveRepository.saveCurrentCharacter(updated);
+    if (!mounted) return;
+    setState(() {
+      _character = updated;
+      _draftBreakActivityId = null;
+      _selectedActivities.clear();
+    });
+  }
+
+  Future<void> _openFestivalDialog(AcademyFestivalEvent festival) async {
+    final character = _character;
+    final content = _content;
+    if (character == null || content == null) return;
+
+    final chosen = await showDialog<AcademyFestivalChoice>(
+      context: context,
+      barrierDismissible: false,
+      builder: (dialogContext) => AlertDialog(
+        backgroundColor: const Color(0xFF191C2B),
+        title: Text(festival.title),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                festival.description,
+                style: const TextStyle(
+                  color: Color(0xFFD4C9B5),
+                  fontSize: 13,
+                  height: 1.5,
+                ),
+              ),
+              const SizedBox(height: 14),
+              ...festival.choices.map(
+                (choice) => Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: SizedBox(
+                    width: double.infinity,
+                    child: OutlinedButton(
+                      onPressed: () => Navigator.of(dialogContext).pop(choice),
+                      style: OutlinedButton.styleFrom(
+                        alignment: Alignment.centerLeft,
+                        side: const BorderSide(color: Color(0xFFB99B61)),
+                        foregroundColor: const Color(0xFFE8DCC3),
+                      ),
+                      child: Text(choice.label),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    if (chosen == null || !mounted) return;
+
+    var stats = character.stats;
+    for (final entry in chosen.statDeltas.entries) {
+      stats = stats.addDelta(entry.key, entry.value);
+    }
+    final relationships = Map<String, int>.from(character.relationships);
+    if (chosen.relationshipTarget != null) {
+      relationships[chosen.relationshipTarget!] =
+          (relationships[chosen.relationshipTarget!] ?? 0) +
+          chosen.relationshipDelta;
+    }
+
+    var account = await _saveRepository.loadAccountProgress();
+    var codexEarned = 0;
+    if (chosen.codexId != null && chosen.codexCategory != null) {
+      final def = content.findCodexDefinition(chosen.codexId!);
+      final outcome = _codexService.unlockOrAdvanceWithReward(
+        account: account,
+        entryId: chosen.codexId!,
+        category: CodexCategory.fromId(chosen.codexCategory!),
+        discoverer: character,
+        historyNote: '${character.age}세 ${festival.title}',
+        advanceIfUnlocked: true,
+        definition: def,
+      );
+      account = outcome.account;
+      codexEarned = outcome.currencyEarned;
+    }
+
+    final key = '${character.age}_${character.month}';
+    final updated = character.copyWith(
+      stats: stats,
+      gold: (character.gold + chosen.goldDelta).clamp(0, 999999),
+      socialStatus: character.socialStatus + chosen.socialDelta,
+      relationships: relationships,
+      codexCurrencyEarned: character.codexCurrencyEarned + codexEarned,
+      triggeredSeasonEventKeys: [...character.triggeredSeasonEventKeys, key],
+    );
+    await _saveRepository.saveCurrentCharacter(updated);
+    await _saveRepository.saveAccountProgress(account);
+    if (!mounted) return;
+    setState(() {
+      _character = updated;
+      _account = account;
+    });
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          '${chosen.resultText}${codexEarned > 0 ? ' (도감 완성 +$codexEarned)' : ''}',
+        ),
+      ),
+    );
+  }
+
+  Future<void> _handleMandatoryPromotionStart() async {
+    final character = _character;
+    if (character == null) return;
+    final path = _promotionService.pathForClass(character.classId);
+    if (path == null) return;
+
+    await showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (dialogContext) => AlertDialog(
+        backgroundColor: const Color(0xFF191C2B),
+        title: Text('필수 전직 사건 · ${path.questTitle}'),
+        content: Text(
+          '${path.mentorName}\n\n${path.introText}\n\n'
+          '※ 이 사건은 거부하거나 보류할 수 없습니다.',
+          style: const TextStyle(
+            color: Color(0xFFD4C9B5),
+            fontSize: 13,
+            height: 1.5,
+          ),
+        ),
+        actions: [
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            style: FilledButton.styleFrom(
+              backgroundColor: const Color(0xFFB99B61),
+              foregroundColor: const Color(0xFF10121B),
+            ),
+            child: const Text('사명을 받아들인다'),
+          ),
+        ],
+      ),
+    );
+
+    final updated = _promotionService.startPromotionQuest(character);
+    await _saveRepository.saveCurrentCharacter(updated);
+    if (!mounted) return;
+    setState(() {
+      _character = updated;
+    });
+  }
+
+  Future<void> _handleMandatoryPromotionComplete() async {
+    final character = _character;
+    if (character == null) return;
+    final path = _promotionService.pathForClass(character.classId);
+    if (path == null) return;
+
+    await showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (dialogContext) => AlertDialog(
+        backgroundColor: const Color(0xFF191C2B),
+        title: Text('전직 달성 · ${path.promotedClassName}'),
+        content: Text(
+          '${path.completionText}\n\n보너스: ${path.bonusSummary}',
+          style: const TextStyle(
+            color: Color(0xFFD4C9B5),
+            fontSize: 13,
+            height: 1.5,
+          ),
+        ),
+        actions: [
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            style: FilledButton.styleFrom(
+              backgroundColor: const Color(0xFFB99B61),
+              foregroundColor: const Color(0xFF10121B),
+            ),
+            child: const Text('전직 확정'),
+          ),
+        ],
+      ),
+    );
+
+    final updated = _promotionService.completePromotion(character);
+    await _saveRepository.saveCurrentCharacter(updated);
+    if (!mounted) return;
+    setState(() {
+      _character = updated;
+    });
+  }
+
+  void _startSelectedWeek() {
+    final character = _character;
+    if (character == null || _isBusy) return;
+    final plan = _weeklyService.simulateWeek(
+      character: character,
+      chosenActivities: List<WeeklyActivityOption>.from(_selectedActivities),
+    );
+    setState(() {
+      _activeWeekPlan = plan;
+    });
+  }
+
+  Future<void> _finishWeekPlan(
+    WeeklySimulationPlan plan,
+    List<MicroEventChoice> microChoices,
+  ) async {
+    final character = _character;
+    final content = _content;
+    if (character == null || content == null) return;
+
+    var stats = character.stats;
+    var gold = character.gold;
+    var social = character.socialStatus;
+    final inventory = List<String>.from(character.inventory);
+    var account = await _saveRepository.loadAccountProgress();
+    var earnedCodexCurrency = 0;
+    final codexNotes = <String>[];
+
+    for (final step in plan.steps) {
+      for (final entry in step.statDeltas.entries) {
+        stats = stats.addDelta(entry.key, entry.value);
+      }
+      gold = (gold + step.goldDelta).clamp(0, 999999);
+      if (step.codexHintId != null && step.codexHintCategory != null) {
+        final def = content.findCodexDefinition(step.codexHintId!);
+        final outcome = _codexService.unlockOrAdvanceWithReward(
+          account: account,
+          entryId: step.codexHintId!,
+          category: CodexCategory.fromId(step.codexHintCategory!),
+          discoverer: character,
+          historyNote: '${character.age}세 ${step.month}월 ${step.day}일 ${step.activityTitle}',
+          advanceIfUnlocked: true,
+          definition: def,
+        );
+        account = outcome.account;
+        if (outcome.currencyEarned > 0) {
+          earnedCodexCurrency += outcome.currencyEarned;
+          codexNotes.add(
+            '도감 완성 [${def?.title ?? step.codexHintId}] +${outcome.currencyEarned}',
+          );
+        }
+      }
+    }
+
+    for (final mc in microChoices) {
+      for (final entry in mc.statDeltas.entries) {
+        stats = stats.addDelta(entry.key, entry.value);
+      }
+      gold = (gold + mc.goldDelta).clamp(0, 999999);
+      social += mc.socialDelta;
+      if (mc.itemAdd != null) {
+        inventory.add(mc.itemAdd!);
+      }
+    }
+
+    var updated = character.copyWith(
+      age: plan.endAge,
+      month: plan.endMonth,
+      day: plan.endDay,
+      stats: stats,
+      gold: gold,
+      socialStatus: social,
+      inventory: inventory,
+      codexCurrencyEarned: character.codexCurrencyEarned + earnedCodexCurrency,
+      clearLastSeasonBanner: !plan.enteredMarchNewYear,
+    );
+
+    if (plan.crossedYearBoundary) {
+      // 연도 전환 시 아카데미 졸업 판정, 노화 및 자연사 판정, 새 이벤트 추첨 수행
+      var academyPhase = updated.academyPhase;
+      var isTopGrad = updated.isAcademyTopGraduate;
+      if (academyPhase == AcademyPhase.enrolled &&
+          updated.age > GameConfig.academyEndAge) {
+        academyPhase = AcademyPhase.graduated;
+        isTopGrad =
+            updated.stats.total >= GameConfig.academyTopGraduateStatSumThreshold ||
+            (updated.flags.contains('academy_exam_completed') &&
+                updated.socialStatus >= GameConfig.academyTopGraduateMinStatus);
+      }
+      updated = updated.copyWith(
+        academyPhase: academyPhase,
+        isAcademyTopGraduate: isTopGrad,
+      );
+
+      final aging = _agingService.applyAnnualAging(updated);
+      updated = aging.character;
+      _lastAgingSummary =
+          '${updated.age}세 ${aging.ageBand.label} 변화 반영 완료 (몬스터 위협 배율 ×${MonsterDefinition.ageScaleFactor(updated.age).toStringAsFixed(2)})';
+
+      if (aging.naturalDeathOccurred) {
+        final endingResult = _runEndingService.finalizeRun(
+          character: updated,
+          account: account,
+          finalStatus: RunStatus.died,
+          race: content.findRace(updated.raceId),
+          characterClass: content.findClass(updated.classId),
+          relationshipNameMap: _buildRelationshipNames(content),
+          customChronicleLine:
+              '${updated.age}세에 오랜 세월을 뒤로하고 평온히 눈을 감았다.',
+        );
+        await _saveRepository.saveAccountProgress(endingResult.account);
+        await _saveRepository.clearCurrentCharacter();
+        if (!mounted) return;
+        context.go(AppRouter.runSummaryPath, extra: endingResult);
+        return;
+      }
+
+      // 새 연도의 신규 이벤트 추첨
+      final schedule = _eventScheduler.selectEventsForYear(
+        character: updated,
+        eventPool: content.events,
+        accountFlags: account.unlockedStoryFlags,
+        codexCount: account.codex.length,
+        totalRuns: account.totalRuns,
+      );
+      final newStates = schedule.selectedEvents.map((event) {
+        return CharacterEventState(
+          eventId: event.eventId,
+          status: event.deferrable
+              ? EventStatus.deferrable
+              : EventStatus.requiredPending,
+          appearedAtAge: updated.age,
+          deadline: event.deferrable && event.maxDefer != null
+              ? updated.age + event.maxDefer!
+              : null,
+        );
+      }).toList();
+      final remainingFollowUps = List<String>.from(updated.pendingFollowUpIds)
+        ..removeWhere(schedule.consumedFollowUpIds.contains);
+      updated = updated.copyWith(
+        eventStates: [...updated.eventStates, ...newStates],
+        pendingFollowUpIds: remainingFollowUps,
+      );
+    }
+
+    if (plan.enteredMarchNewYear &&
+        updated.academyPhase == AcademyPhase.enrolled) {
+      updated = updated.copyWith(
+        lastSeasonBanner: _academyService.newSchoolYearBanner(
+          updated.academyYear,
+        ),
+      );
+    }
+
+    await _saveRepository.saveCurrentCharacter(updated);
+    await _saveRepository.saveAccountProgress(account);
+    if (!mounted) return;
+
+    setState(() {
+      _character = updated;
+      _account = account;
+      _activeWeekPlan = null;
+      _selectedActivities.clear();
+    });
+
+    if (codexNotes.isNotEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(codexNotes.join(' · '))),
+      );
+    }
+
+    // 이번 주에 포함했던 실제 이벤트(선택지/전투 포함)가 있다면 즉시 열어 진행
+    for (final eventId in plan.linkedEventIds) {
+      if (!mounted || _character == null) return;
+      final stateIdx = _character!.eventStates.indexWhere(
+        (s) => s.eventId == eventId && s.isPending,
+      );
+      if (stateIdx < 0) continue;
+      final def = content.findEvent(eventId);
+      if (def == null) continue;
+      await _openEvent(_character!.eventStates[stateIdx], def);
+    }
+  }
+
   Map<String, String> _buildRelationshipNames(GameContentBundle content) {
     return {
       for (final entry in content.codex) entry.entryId: entry.title,
@@ -495,14 +1001,20 @@ class _YearlyProgressScreenState extends State<YearlyProgressScreen> {
     if (character == null || content == null) return;
 
     final raceName = content.findRace(character.raceId)?.name ?? character.raceId;
-    final className =
+    final baseClassName =
         content.findClass(character.classId)?.name ?? character.classId;
+    final promotedTitle = _promotionService.promotedTitleFor(
+      character.promotedClassId,
+    );
+    final className = promotedTitle.isEmpty
+        ? baseClassName
+        : '$promotedTitle ($baseClassName)';
     final traitNames = character.traitIds
         .map((id) => content.findTrait(id)?.name ?? id)
         .join(', ');
 
     showDialog<void>(
-      context: context,
+      context: dialogContextOrContext(context),
       builder: (dialogContext) => AlertDialog(
         backgroundColor: const Color(0xFF191C2B),
         title: Text('${character.name} · ${character.age}세'),
@@ -573,7 +1085,11 @@ class _YearlyProgressScreenState extends State<YearlyProgressScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(character == null ? '연간 진행' : '${character.age}세 · 연간 진행'),
+        title: Text(
+          character == null
+              ? '진행'
+              : '${character.age}세 ${character.formattedDate}',
+        ),
         leading: IconButton(
           icon: const Icon(Icons.home_outlined),
           tooltip: '타이틀로',
@@ -628,14 +1144,57 @@ class _YearlyProgressScreenState extends State<YearlyProgressScreen> {
     }
 
     final raceName = content.findRace(character.raceId)?.name ?? character.raceId;
-    final className =
+    final baseClassName =
         content.findClass(character.classId)?.name ?? character.classId;
+    final promotedTitle = _promotionService.promotedTitleFor(
+      character.promotedClassId,
+    );
+    final className = promotedTitle.isEmpty
+        ? baseClassName
+        : '$promotedTitle ($baseClassName)';
     final deferredEvents = character.deferredEvents;
     final currentYearEvents = character.currentYearEvents;
-    final canAdvance = !character.hasUnresolvedRequiredEvents && !_isBusy;
+    final canAdvanceYear = !character.hasUnresolvedRequiredEvents && !_isBusy;
     final latestChronicle = character.chronicle.isNotEmpty
         ? character.chronicle.last.narrativeText
         : '';
+
+    // 주간 타임라인 재생 중이면 전투씬처럼 하루씩 출력
+    if (_activeWeekPlan != null) {
+      return Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 720),
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(16),
+            child: WeeklyTimelineView(
+              characterName: character.name,
+              plan: _activeWeekPlan!,
+              onFinish: (microChoices) =>
+                  _finishWeekPlan(_activeWeekPlan!, microChoices),
+            ),
+          ),
+        ),
+      );
+    }
+
+    final needsPromotionStart = _promotionService.shouldStartPromotionQuest(
+      character,
+    );
+    final needsPromotionComplete = _promotionService.isReadyToCompletePromotion(
+      character,
+    );
+    final pendingFestival = _academyService.pendingFestivalFor(character);
+    final weeklyOptions = _buildWeeklyOptions(character, content);
+    final usedDays = _selectedActivities.fold<int>(
+      0,
+      (sum, a) => sum + a.durationDays,
+    );
+    final canStartWeek =
+        !character.needsTimetableSelection &&
+        !character.needsBreakChoice &&
+        !needsPromotionStart &&
+        !needsPromotionComplete &&
+        !_isBusy;
 
     return Center(
       child: ConstrainedBox(
@@ -653,7 +1212,297 @@ class _YearlyProgressScreenState extends State<YearlyProgressScreen> {
                       raceName: raceName,
                       className: className,
                       lastAgingSummary: _lastAgingSummary,
+                      promotionStatusText:
+                          _promotionService.describeQuestProgress(character),
                     ),
+                    if (character.lastSeasonBanner != null) ...[
+                      const SizedBox(height: 10),
+                      Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFF282218),
+                          borderRadius: BorderRadius.circular(10),
+                          border: Border.all(color: const Color(0xFFB99B61)),
+                        ),
+                        child: Text(
+                          character.lastSeasonBanner!,
+                          style: const TextStyle(
+                            color: Color(0xFFE8DCC3),
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                    ],
+                    if (needsPromotionStart) ...[
+                      const SizedBox(height: 12),
+                      Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.all(14),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFF2B1C1F),
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(color: const Color(0xFFD97757)),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const Text(
+                              '필수 전직 사건 도착 (거부 불가)',
+                              style: TextStyle(
+                                color: Color(0xFFD97757),
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                            const SizedBox(height: 6),
+                            const Text(
+                              '직업의 선배가 당신을 찾아와 전직 임무를 맡기려 합니다.',
+                              style: TextStyle(
+                                color: Color(0xFFD4C9B5),
+                                fontSize: 13,
+                              ),
+                            ),
+                            const SizedBox(height: 10),
+                            FilledButton(
+                              onPressed: _handleMandatoryPromotionStart,
+                              style: FilledButton.styleFrom(
+                                backgroundColor: const Color(0xFFD97757),
+                                foregroundColor: const Color(0xFF10121B),
+                              ),
+                              child: const Text('전직 사명 확인'),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                    if (needsPromotionComplete) ...[
+                      const SizedBox(height: 12),
+                      Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.all(14),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFF1E2920),
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(color: const Color(0xFF8CC59A)),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const Text(
+                              '전직 임무 완수!',
+                              style: TextStyle(
+                                color: Color(0xFF8CC59A),
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                            const SizedBox(height: 6),
+                            const Text(
+                              '모든 전직 조건을 달성했습니다. 지금 서임식을 진행하세요.',
+                              style: TextStyle(
+                                color: Color(0xFFD4C9B5),
+                                fontSize: 13,
+                              ),
+                            ),
+                            const SizedBox(height: 10),
+                            FilledButton(
+                              onPressed: _handleMandatoryPromotionComplete,
+                              style: FilledButton.styleFrom(
+                                backgroundColor: const Color(0xFF8CC59A),
+                                foregroundColor: const Color(0xFF10121B),
+                              ),
+                              child: const Text('전직 서임식 진행'),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                    if (character.needsTimetableSelection) ...[
+                      const SizedBox(height: 12),
+                      _buildTimetableCard(character),
+                    ] else if (character.needsBreakChoice) ...[
+                      const SizedBox(height: 12),
+                      _buildBreakChoiceCard(character),
+                    ],
+                    if (pendingFestival != null &&
+                        !character.needsTimetableSelection &&
+                        !character.needsBreakChoice) ...[
+                      const SizedBox(height: 12),
+                      Material(
+                        color: const Color(0xFF262033),
+                        borderRadius: BorderRadius.circular(12),
+                        child: InkWell(
+                          borderRadius: BorderRadius.circular(12),
+                          onTap: () => _openFestivalDialog(pendingFestival),
+                          child: Container(
+                            width: double.infinity,
+                            padding: const EdgeInsets.all(14),
+                            decoration: BoxDecoration(
+                              borderRadius: BorderRadius.circular(12),
+                              border: Border.all(
+                                color: const Color(0xFFB99B61),
+                              ),
+                            ),
+                            child: Row(
+                              children: [
+                                const Icon(
+                                  Icons.celebration_rounded,
+                                  color: Color(0xFFB99B61),
+                                ),
+                                const SizedBox(width: 10),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        '이달의 아카데미 행사 · ${pendingFestival.title}',
+                                        style: const TextStyle(
+                                          fontWeight: FontWeight.bold,
+                                          color: Color(0xFFE8DCC3),
+                                        ),
+                                      ),
+                                      const SizedBox(height: 2),
+                                      const Text(
+                                        '눌러서 선택지를 확인하고 행사에 참여하세요.',
+                                        style: TextStyle(
+                                          fontSize: 12,
+                                          color: Color(0xFFB9B2A5),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                    if (!character.needsTimetableSelection &&
+                        !character.needsBreakChoice) ...[
+                      const SizedBox(height: 16),
+                      _SectionTitle(
+                        title:
+                            '이번 주 일정 선택 (${_selectedActivities.length}/${GameConfig.maxWeeklyActivities}건 · $usedDays/${GameConfig.daysPerWeek}일)',
+                        subtitle:
+                            '장기 사건(7일)은 단독 선택 · 성장 활동과 일상 이벤트는 함께 고를 수 없습니다.',
+                      ),
+                      const SizedBox(height: 8),
+                      ...weeklyOptions.map((option) {
+                        final isSelected = _selectedActivities.any(
+                          (a) => a.id == option.id,
+                        );
+                        final canSelect =
+                            isSelected ||
+                            _weeklyService.canSelectTogether(
+                              _selectedActivities,
+                              option,
+                            );
+                        return Padding(
+                          padding: const EdgeInsets.only(bottom: 8),
+                          child: Material(
+                            color: isSelected
+                                ? const Color(0xFF26231C)
+                                : canSelect
+                                ? const Color(0xFF171A27)
+                                : const Color(0xFF12141E),
+                            borderRadius: BorderRadius.circular(12),
+                            child: InkWell(
+                              borderRadius: BorderRadius.circular(12),
+                              onTap: canSelect
+                                  ? () => _toggleWeeklyActivity(option)
+                                  : null,
+                              child: Container(
+                                width: double.infinity,
+                                padding: const EdgeInsets.all(12),
+                                decoration: BoxDecoration(
+                                  borderRadius: BorderRadius.circular(12),
+                                  border: Border.all(
+                                    color: isSelected
+                                        ? const Color(0xFFB99B61)
+                                        : option.isRequired
+                                        ? const Color(0xFFD97757)
+                                        : Colors.white12,
+                                  ),
+                                ),
+                                child: Row(
+                                  children: [
+                                    Expanded(
+                                      child: Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        children: [
+                                          Wrap(
+                                            spacing: 6,
+                                            runSpacing: 4,
+                                            children: [
+                                              _TagChip(
+                                                label: option.type.label,
+                                                color:
+                                                    option.type ==
+                                                        WeeklyActivityType
+                                                            .growth
+                                                    ? const Color(0xFF8CC59A)
+                                                    : option.type ==
+                                                          WeeklyActivityType
+                                                              .longEvent
+                                                    ? const Color(0xFFD97757)
+                                                    : const Color(0xFFB99B61),
+                                              ),
+                                              _TagChip(
+                                                label:
+                                                    '${option.durationDays}일',
+                                              ),
+                                              if (option.isRequired)
+                                                const _TagChip(
+                                                  label: '필수',
+                                                  color: Color(0xFFD97757),
+                                                ),
+                                            ],
+                                          ),
+                                          const SizedBox(height: 6),
+                                          Text(
+                                            option.title,
+                                            style: TextStyle(
+                                              fontWeight: FontWeight.bold,
+                                              color: canSelect
+                                                  ? const Color(0xFFE8DCC3)
+                                                  : Colors.white38,
+                                            ),
+                                          ),
+                                          const SizedBox(height: 2),
+                                          Text(
+                                            option.description,
+                                            maxLines: 2,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: TextStyle(
+                                              fontSize: 12,
+                                              color: canSelect
+                                                  ? const Color(0xFFB9B2A5)
+                                                  : Colors.white24,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                    const SizedBox(width: 8),
+                                    Icon(
+                                      isSelected
+                                          ? Icons.check_circle
+                                          : Icons.radio_button_unchecked,
+                                      color: isSelected
+                                          ? const Color(0xFFB99B61)
+                                          : Colors.white24,
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ),
+                        );
+                      }),
+                    ],
                     const SizedBox(height: 16),
                     if (deferredEvents.isNotEmpty) ...[
                       const _SectionTitle(
@@ -683,10 +1532,8 @@ class _YearlyProgressScreenState extends State<YearlyProgressScreen> {
                       const SizedBox(height: 16),
                     ],
                     _SectionTitle(
-                      title: '올해의 이벤트 (${currentYearEvents.length}건)',
-                      subtitle: character.hasUnresolvedRequiredEvents
-                          ? '필수 사건을 모두 완료해야 다음 해로 넘어갈 수 있습니다.'
-                          : '다음 해로 진행할 준비가 되었습니다.',
+                      title: '올해의 이벤트 목록 (${currentYearEvents.length}건)',
+                      subtitle: '위 주간 일정에 담거나 직접 눌러 바로 진행할 수도 있습니다.',
                     ),
                     const SizedBox(height: 8),
                     if (currentYearEvents.isEmpty)
@@ -699,7 +1546,7 @@ class _YearlyProgressScreenState extends State<YearlyProgressScreen> {
                           border: Border.all(color: Colors.white12),
                         ),
                         child: const Text(
-                          '올해 조건에 맞는 신규 사건이 더 이상 없습니다. 다음 해로 진행해 보세요.',
+                          '현재 배정된 추가 사건이 없습니다. 주간 수련과 수업을 계속 진행해 보세요.',
                           style: TextStyle(color: Color(0xFFB9B2A5)),
                         ),
                       )
@@ -775,23 +1622,36 @@ class _YearlyProgressScreenState extends State<YearlyProgressScreen> {
             const Divider(height: 1, color: Colors.white12),
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
-              child: SizedBox(
-                width: double.infinity,
-                height: 48,
-                child: FilledButton.icon(
-                  onPressed: canAdvance ? _handleNextYear : null,
-                  icon: const Icon(Icons.fast_forward_rounded),
-                  label: Text(
-                    character.hasUnresolvedRequiredEvents
-                        ? '필수 사건 완료 필요'
-                        : '다음 해 (${character.age + 1}세)',
-                    style: const TextStyle(fontWeight: FontWeight.bold),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: SizedBox(
+                      height: 48,
+                      child: FilledButton.icon(
+                        onPressed: canStartWeek ? _startSelectedWeek : null,
+                        icon: const Icon(Icons.play_arrow_rounded),
+                        label: Text(
+                          _selectedActivities.isEmpty
+                              ? '휴식하며 1주 보내기 (7일)'
+                              : '이번 주 시작 (7일 진행)',
+                          style: const TextStyle(fontWeight: FontWeight.bold),
+                        ),
+                        style: FilledButton.styleFrom(
+                          backgroundColor: const Color(0xFFB99B61),
+                          foregroundColor: const Color(0xFF10121B),
+                        ),
+                      ),
+                    ),
                   ),
-                  style: FilledButton.styleFrom(
-                    backgroundColor: const Color(0xFFB99B61),
-                    foregroundColor: const Color(0xFF10121B),
+                  const SizedBox(width: 8),
+                  SizedBox(
+                    height: 48,
+                    child: OutlinedButton(
+                      onPressed: canAdvanceYear ? _handleNextYear : null,
+                      child: Text('${character.age + 1}세'),
+                    ),
                   ),
-                ),
+                ],
               ),
             ),
           ],
@@ -799,7 +1659,176 @@ class _YearlyProgressScreenState extends State<YearlyProgressScreen> {
       ),
     );
   }
+
+  Widget _buildTimetableCard(Character character) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: const Color(0xFF1D2234),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: const Color(0xFFB99B61)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            '${character.academyYear}학년 ${character.academyTerm.label} 시간표 편성 (${_draftTimetableIds.length}/${GameConfig.maxTimetableCourses})',
+            style: const TextStyle(
+              fontSize: 15,
+              fontWeight: FontWeight.bold,
+              color: Color(0xFFE8DCC3),
+            ),
+          ),
+          const SizedBox(height: 4),
+          const Text(
+            '이번 학기 동안 들을 수업을 최대 3개까지 선택하세요.',
+            style: TextStyle(fontSize: 12, color: Color(0xFFB9B2A5)),
+          ),
+          const SizedBox(height: 10),
+          ...AcademyService.courses.map((course) {
+            final selected = _draftTimetableIds.contains(course.id);
+            final disabled =
+                !selected &&
+                _draftTimetableIds.length >= GameConfig.maxTimetableCourses;
+            return Padding(
+              padding: const EdgeInsets.only(bottom: 6),
+              child: CheckboxListTile(
+                dense: true,
+                value: selected,
+                onChanged: disabled
+                    ? null
+                    : (val) {
+                        setState(() {
+                          if (val == true) {
+                            _draftTimetableIds.add(course.id);
+                          } else {
+                            _draftTimetableIds.remove(course.id);
+                          }
+                        });
+                      },
+                title: Text(
+                  '${course.title} (${course.primaryStat.shortLabel})',
+                  style: const TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.bold,
+                    color: Color(0xFFE8DCC3),
+                  ),
+                ),
+                subtitle: Text(
+                  course.description,
+                  style: const TextStyle(
+                    fontSize: 11,
+                    color: Color(0xFFB9B2A5),
+                  ),
+                ),
+                controlAffinity: ListTileControlAffinity.leading,
+              ),
+            );
+          }),
+          const SizedBox(height: 8),
+          Align(
+            alignment: Alignment.centerRight,
+            child: FilledButton(
+              onPressed: _draftTimetableIds.isEmpty ? null : _confirmTimetable,
+              style: FilledButton.styleFrom(
+                backgroundColor: const Color(0xFFB99B61),
+                foregroundColor: const Color(0xFF10121B),
+              ),
+              child: const Text('시간표 확정'),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildBreakChoiceCard(Character character) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: const Color(0xFF1F2330),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: const Color(0xFF8CC59A)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            '${character.academyYear}학년 ${character.academyTerm.label} 목표 선택',
+            style: const TextStyle(
+              fontSize: 15,
+              fontWeight: FontWeight.bold,
+              color: Color(0xFFE8DCC3),
+            ),
+          ),
+          const SizedBox(height: 4),
+          const Text(
+            '방학 동안 집중할 과목(능력치) 1개나 소규모 도감 탐험을 고르세요.',
+            style: TextStyle(fontSize: 12, color: Color(0xFFB9B2A5)),
+          ),
+          const SizedBox(height: 10),
+          ...AcademyService.breakActivities.map((act) {
+            final selected = _draftBreakActivityId == act.id;
+            return Padding(
+              padding: const EdgeInsets.only(bottom: 6),
+              child: Material(
+                color: selected
+                    ? const Color(0xFF233026)
+                    : const Color(0xFF171A27),
+                borderRadius: BorderRadius.circular(10),
+                child: ListTile(
+                  dense: true,
+                  leading: Icon(
+                    selected
+                        ? Icons.radio_button_checked
+                        : Icons.radio_button_off,
+                    color: selected
+                        ? const Color(0xFF8CC59A)
+                        : Colors.white38,
+                  ),
+                  title: Text(
+                    act.title,
+                    style: const TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.bold,
+                      color: Color(0xFFE8DCC3),
+                    ),
+                  ),
+                  subtitle: Text(
+                    act.description,
+                    style: const TextStyle(
+                      fontSize: 11,
+                      color: Color(0xFFB9B2A5),
+                    ),
+                  ),
+                  onTap: () => setState(() => _draftBreakActivityId = act.id),
+                ),
+              ),
+            );
+          }),
+          const SizedBox(height: 8),
+          Align(
+            alignment: Alignment.centerRight,
+            child: FilledButton(
+              onPressed: _draftBreakActivityId == null
+                  ? null
+                  : _confirmBreakActivity,
+              style: FilledButton.styleFrom(
+                backgroundColor: const Color(0xFF8CC59A),
+                foregroundColor: const Color(0xFF10121B),
+              ),
+              child: const Text('방학 목표 확정'),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }
+
+BuildContext dialogContextOrContext(BuildContext context) => context;
 
 class _CharacterSummaryBanner extends StatelessWidget {
   const _CharacterSummaryBanner({
@@ -807,12 +1836,14 @@ class _CharacterSummaryBanner extends StatelessWidget {
     required this.raceName,
     required this.className,
     this.lastAgingSummary,
+    this.promotionStatusText = '',
   });
 
   final Character character;
   final String raceName;
   final String className;
   final String? lastAgingSummary;
+  final String promotionStatusText;
 
   @override
   Widget build(BuildContext context) {
@@ -831,7 +1862,7 @@ class _CharacterSummaryBanner extends StatelessWidget {
             children: [
               Expanded(
                 child: Text(
-                  '${character.name}  ·  ${character.age}세',
+                  '${character.name}  ·  ${character.age}세 ${character.formattedDate}',
                   style: const TextStyle(
                     fontSize: 18,
                     fontWeight: FontWeight.bold,
@@ -847,7 +1878,7 @@ class _CharacterSummaryBanner extends StatelessWidget {
                 ),
                 child: Text(
                   character.academyPhase == AcademyPhase.enrolled
-                      ? '아카데미 재학 중'
+                      ? '${character.academyYear}학년 ${character.academyTerm.label}'
                       : '아카데미 졸업',
                   style: const TextStyle(
                     fontSize: 11,
@@ -904,6 +1935,17 @@ class _CharacterSummaryBanner extends StatelessWidget {
             Text(
               '진행 중인 특수 루트: ${_routeLabel(character.activeSpecialRouteId!)}',
               style: const TextStyle(fontSize: 11, color: Color(0xFF8AA4D6)),
+            ),
+          ],
+          if (promotionStatusText.isNotEmpty) ...[
+            const SizedBox(height: 4),
+            Text(
+              promotionStatusText,
+              style: const TextStyle(
+                fontSize: 11,
+                color: Color(0xFF8CC59A),
+                fontWeight: FontWeight.w600,
+              ),
             ),
           ],
         ],
@@ -1194,7 +2236,14 @@ class _EventDetailSheetState extends State<_EventDetailSheet> {
         ),
         const SizedBox(height: 6),
         Text(
-          'HP ${monster.hp.round()} · 공격 ${monster.attack.round()} · 방어 ${monster.defense.round()} · 속도 ${monster.speed.round()}',
+          () {
+            final scaled = monster.scaledForAge(widget.character.age);
+            final factor = MonsterDefinition.ageScaleFactor(
+              widget.character.age,
+            );
+            return 'HP ${scaled.hp.round()} · 공격 ${scaled.attack.round()} · 방어 ${scaled.defense.round()} · 속도 ${scaled.speed.round()} '
+                '(마왕 기운 ×${factor.toStringAsFixed(2)})';
+          }(),
           style: const TextStyle(fontSize: 12, color: Color(0xFFB99B61)),
         ),
         if (widget.character.inventory.any(

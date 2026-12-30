@@ -260,11 +260,11 @@ class _AcademyPrologueScreenState extends State<AcademyPrologueScreen> {
                           ),
                           const SizedBox(height: 8),
                           const Text(
-                            '매년 1~3개의 사건이 찾아옵니다. '
-                            '필수 사건을 모두 해결하면 다음 해로 넘어갈 수 있고, '
-                            '보류 가능한 사건은 기한 안에 처리할 수 있도록 내년으로 이월됩니다. '
+                            '왕립 아카데미는 1학기(3~6월)·여름방학(7~8월)·2학기(9~12월)·겨울방학(1~2월)으로 흐릅니다. '
+                            '매월 30일을 기준으로 매주 최대 3개의 일정(장기 사건은 1개)과 학기 시간표를 직접 짜며, '
+                            '계절마다 봄 무도회 같은 행사도 열립니다. '
                             '아카데미 시절(${GameConfig.startingAge}~${GameConfig.academyEndAge}세)의 '
-                            '선택은 이후의 인연과 연대기에 남습니다.',
+                            '선택은 이후의 인연과 전직, 연대기에 남습니다.',
                             style: TextStyle(
                               fontSize: 14,
                               color: Color(0xFFD4C9B5),

@@ -118,6 +118,29 @@ enum AcademyPhase {
   }
 }
 
+/// 왕립 아카데미 학기/방학 구분.
+enum AcademyTerm {
+  springSemester('spring', '1학기'),
+  summerBreak('summer_break', '여름 방학'),
+  fallSemester('fall', '2학기'),
+  winterBreak('winter_break', '겨울 방학');
+
+  const AcademyTerm(this.id, this.label);
+
+  final String id;
+  final String label;
+
+  bool get isBreak =>
+      this == AcademyTerm.summerBreak || this == AcademyTerm.winterBreak;
+
+  static AcademyTerm fromMonth(int month) {
+    if (month >= 3 && month <= 6) return AcademyTerm.springSemester;
+    if (month >= 7 && month <= 8) return AcademyTerm.summerBreak;
+    if (month >= 9 && month <= 12) return AcademyTerm.fallSemester;
+    return AcademyTerm.winterBreak;
+  }
+}
+
 /// 캐릭터 개인 데이터 모델 (구상안 3.2, 15.4).
 ///
 /// 계정 메타 데이터(`AccountProgress`)와 엄격히 분리해 저장한다.
@@ -151,6 +174,17 @@ class Character {
     this.endingId,
     this.isAcademyTopGraduate = false,
     this.codexCurrencyEarned = 0,
+    this.month = GameConfig.academyStartMonth,
+    this.day = 1,
+    this.timetableTermKey = -1,
+    List<String> timetableCourseIds = const [],
+    this.activeBreakActivityId,
+    this.promotedClassId,
+    this.activePromotionQuestId,
+    this.promotionStartedDayCount,
+    this.promotionTargetStatValue,
+    this.lastSeasonBanner,
+    List<String> triggeredSeasonEventKeys = const [],
   }) : mainStats = _validateMainStats(mainStats),
        traitIds = List.unmodifiable(traitIds),
        inventory = List.unmodifiable(inventory),
@@ -162,7 +196,9 @@ class Character {
        pendingFollowUpIds = List.unmodifiable(pendingFollowUpIds),
        failedSpecialRoutes = Set.unmodifiable(failedSpecialRoutes),
        routeLastStepAge = Map.unmodifiable(routeLastStepAge),
-       routeBaselineStats = Map.unmodifiable(routeBaselineStats);
+       routeBaselineStats = Map.unmodifiable(routeBaselineStats),
+       timetableCourseIds = List.unmodifiable(timetableCourseIds),
+       triggeredSeasonEventKeys = List.unmodifiable(triggeredSeasonEventKeys);
 
   factory Character.fromJson(Map<String, dynamic> json) {
     final rawMainStats = json['mainStats'] as List<dynamic>? ?? const [];
@@ -182,6 +218,10 @@ class Character {
         json['routeLastStepAge'] as Map<String, dynamic>? ?? const {};
     final rawRouteBaselines =
         json['routeBaselineStats'] as Map<String, dynamic>? ?? const {};
+    final rawTimetable =
+        json['timetableCourseIds'] as List<dynamic>? ?? const [];
+    final rawSeasonKeys =
+        json['triggeredSeasonEventKeys'] as List<dynamic>? ?? const [];
 
     return Character(
       id: json['id'] as String,
@@ -233,6 +273,19 @@ class Character {
       endingId: json['endingId'] as String?,
       isAcademyTopGraduate: json['isAcademyTopGraduate'] as bool? ?? false,
       codexCurrencyEarned: json['codexCurrencyEarned'] as int? ?? 0,
+      month: json['month'] as int? ?? GameConfig.academyStartMonth,
+      day: json['day'] as int? ?? 1,
+      timetableTermKey: json['timetableTermKey'] as int? ?? -1,
+      timetableCourseIds: rawTimetable.map((e) => e.toString()).toList(),
+      activeBreakActivityId: json['activeBreakActivityId'] as String?,
+      promotedClassId: json['promotedClassId'] as String?,
+      activePromotionQuestId: json['activePromotionQuestId'] as String?,
+      promotionStartedDayCount: json['promotionStartedDayCount'] as int?,
+      promotionTargetStatValue:
+          (json['promotionTargetStatValue'] as num?)?.toDouble(),
+      lastSeasonBanner: json['lastSeasonBanner'] as String?,
+      triggeredSeasonEventKeys:
+          rawSeasonKeys.map((e) => e.toString()).toList(),
       createdAt: DateTime.parse(json['createdAt'] as String),
     );
   }
@@ -275,7 +328,50 @@ class Character {
 
   /// 이번 인생에서 도감 완성으로 획득한 누적 환생 재화.
   final int codexCurrencyEarned;
+
+  /// 매월 30일 달력 기준 현재 월(1~12)과 일(1~30).
+  final int month;
+  final int day;
+
+  /// 현재 시간표·방학 활동이 배정된 학기 키 (`age * 10 + term.index`).
+  final int timetableTermKey;
+  final List<String> timetableCourseIds;
+  final String? activeBreakActivityId;
+
+  /// 전직 및 전직 퀘스트 상태.
+  final String? promotedClassId;
+  final String? activePromotionQuestId;
+  final int? promotionStartedDayCount;
+  final double? promotionTargetStatValue;
+
+  /// 새 학년 전환 안내 및 이미 발생한 계절 행사 키 목록.
+  final String? lastSeasonBanner;
+  final List<String> triggeredSeasonEventKeys;
   final DateTime createdAt;
+
+  String get formattedDate => '$month월 $day일';
+
+  int get academyYear =>
+      (age - GameConfig.startingAge + 1).clamp(1, 9);
+
+  AcademyTerm get academyTerm => AcademyTerm.fromMonth(month);
+
+  int get termKey => age * 10 + academyTerm.index;
+
+  int get totalDaysElapsed =>
+      ((age - GameConfig.startingAge) * GameConfig.daysPerYear) +
+      ((month - 1) * GameConfig.daysPerMonth) +
+      (day - 1);
+
+  bool get needsTimetableSelection =>
+      academyPhase == AcademyPhase.enrolled &&
+      !academyTerm.isBreak &&
+      (timetableTermKey != termKey || timetableCourseIds.isEmpty);
+
+  bool get needsBreakChoice =>
+      academyPhase == AcademyPhase.enrolled &&
+      academyTerm.isBreak &&
+      timetableTermKey != termKey;
 
   bool get hasActiveSpecialRoute => activeSpecialRouteId != null;
 
@@ -327,6 +423,20 @@ class Character {
     bool clearEndingId = false,
     bool? isAcademyTopGraduate,
     int? codexCurrencyEarned,
+    int? month,
+    int? day,
+    int? timetableTermKey,
+    List<String>? timetableCourseIds,
+    String? activeBreakActivityId,
+    bool clearActiveBreakActivity = false,
+    String? promotedClassId,
+    String? activePromotionQuestId,
+    bool clearActivePromotionQuest = false,
+    int? promotionStartedDayCount,
+    double? promotionTargetStatValue,
+    String? lastSeasonBanner,
+    bool clearLastSeasonBanner = false,
+    List<String>? triggeredSeasonEventKeys,
   }) {
     return Character(
       id: id,
@@ -357,6 +467,28 @@ class Character {
       endingId: clearEndingId ? null : (endingId ?? this.endingId),
       isAcademyTopGraduate: isAcademyTopGraduate ?? this.isAcademyTopGraduate,
       codexCurrencyEarned: codexCurrencyEarned ?? this.codexCurrencyEarned,
+      month: month ?? this.month,
+      day: day ?? this.day,
+      timetableTermKey: timetableTermKey ?? this.timetableTermKey,
+      timetableCourseIds: timetableCourseIds ?? this.timetableCourseIds,
+      activeBreakActivityId: clearActiveBreakActivity
+          ? null
+          : (activeBreakActivityId ?? this.activeBreakActivityId),
+      promotedClassId: promotedClassId ?? this.promotedClassId,
+      activePromotionQuestId: clearActivePromotionQuest
+          ? null
+          : (activePromotionQuestId ?? this.activePromotionQuestId),
+      promotionStartedDayCount: clearActivePromotionQuest
+          ? null
+          : (promotionStartedDayCount ?? this.promotionStartedDayCount),
+      promotionTargetStatValue: clearActivePromotionQuest
+          ? null
+          : (promotionTargetStatValue ?? this.promotionTargetStatValue),
+      lastSeasonBanner: clearLastSeasonBanner
+          ? null
+          : (lastSeasonBanner ?? this.lastSeasonBanner),
+      triggeredSeasonEventKeys:
+          triggeredSeasonEventKeys ?? this.triggeredSeasonEventKeys,
       createdAt: createdAt,
     );
   }
@@ -391,6 +523,17 @@ class Character {
       'endingId': endingId,
       'isAcademyTopGraduate': isAcademyTopGraduate,
       'codexCurrencyEarned': codexCurrencyEarned,
+      'month': month,
+      'day': day,
+      'timetableTermKey': timetableTermKey,
+      'timetableCourseIds': timetableCourseIds,
+      'activeBreakActivityId': activeBreakActivityId,
+      'promotedClassId': promotedClassId,
+      'activePromotionQuestId': activePromotionQuestId,
+      'promotionStartedDayCount': promotionStartedDayCount,
+      'promotionTargetStatValue': promotionTargetStatValue,
+      'lastSeasonBanner': lastSeasonBanner,
+      'triggeredSeasonEventKeys': triggeredSeasonEventKeys,
       'createdAt': createdAt.toUtc().toIso8601String(),
     };
   }

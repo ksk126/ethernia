@@ -41,6 +41,22 @@ void main() {
       expect(find.text('능력치 보정 없음'), findsNothing);
       expect(find.text('이전'), findsNothing);
       expect(find.text('다음'), findsOneWidget);
+
+      // 종족 → 직업 → 능력치 후보 단계 이동 후 1회 재추첨 확인
+      await tester.tap(find.text('인간'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('다음'));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('전사'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('다음'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('능력치 후보 재추첨 (1회 남음)'), findsOneWidget);
+      await tester.tap(find.text('능력치 후보 재추첨 (1회 남음)'));
+      await tester.pumpAndSettle();
+      expect(find.text('능력치 재추첨 완료 (0회 남음)'), findsOneWidget);
     },
   );
 

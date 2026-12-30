@@ -1,3 +1,5 @@
+import '../config/game_config.dart';
+
 /// 자동 전투용 몬스터 정의 (구상안 9장, 17.2).
 class MonsterDefinition {
   const MonsterDefinition({
@@ -41,4 +43,30 @@ class MonsterDefinition {
   final int goldReward;
   final String codexEntryId;
   final bool lethalOnDefeat;
+
+  /// 마왕의 힘 증대 설정에 따라 캐릭터 나이 기준 스케일 배율을 계산한다.
+  static double ageScaleFactor(int characterAge) {
+    final years = (characterAge - GameConfig.startingAge).clamp(0, 120);
+    return 1.0 + years * GameConfig.monsterAnnualPowerScale;
+  }
+
+  /// 캐릭터 시기에 맞춰 강화된 몬스터 능력치를 반환한다.
+  MonsterDefinition scaledForAge(int characterAge) {
+    final factor = ageScaleFactor(characterAge);
+    if ((factor - 1.0).abs() < 1e-9) return this;
+    final speedFactor = 1.0 + (factor - 1.0) * 0.4;
+    return MonsterDefinition(
+      id: id,
+      name: name,
+      description: description,
+      tier: tier,
+      hp: (hp * factor).roundToDouble(),
+      attack: (attack * factor).roundToDouble(),
+      defense: (defense * factor).roundToDouble(),
+      speed: (speed * speedFactor).roundToDouble(),
+      goldReward: goldReward,
+      codexEntryId: codexEntryId,
+      lethalOnDefeat: lethalOnDefeat,
+    );
+  }
 }

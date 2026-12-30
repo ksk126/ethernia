@@ -68,8 +68,9 @@ class _CharacterCreationScreenState extends State<CharacterCreationScreen> {
   Race? _selectedRace;
   CharacterClass? _selectedClass;
 
-  /// 진입 시 1회 생성해 뒤로가기/앞으로가기로 재추첨되지 않도록 고정한다.
-  late final List<Stats> _statCandidates;
+  /// 진입 시 1회 생성하며, 캐릭터 생성마다 딱 1회만 재추첨할 수 있다.
+  late List<Stats> _statCandidates;
+  bool _hasRerolledStats = false;
   int? _selectedCandidateIndex;
   final List<StatType> _selectedMainStats = [];
   CharacterTrait? _rolledTrait;
@@ -434,6 +435,16 @@ class _CharacterCreationScreenState extends State<CharacterCreationScreen> {
     );
   }
 
+  void _rerollStatCandidates() {
+    if (_hasRerolledStats) return;
+    setState(() {
+      _statCandidates = _generator.generateStatCandidates();
+      _selectedCandidateIndex = null;
+      _selectedMainStats.clear();
+      _hasRerolledStats = true;
+    });
+  }
+
   Widget _buildStatCandidatesStep() {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -444,7 +455,20 @@ class _CharacterCreationScreenState extends State<CharacterCreationScreen> {
               '총합 ${GameConfig.initialStatTotal}포인트 · 각 능력치 '
               '${GameConfig.initialStatMin}~${GameConfig.initialStatMax} · 무작위 배분 후보 3종',
         ),
-        const SizedBox(height: 16),
+        const SizedBox(height: 12),
+        Align(
+          alignment: Alignment.centerRight,
+          child: OutlinedButton.icon(
+            onPressed: _hasRerolledStats ? null : _rerollStatCandidates,
+            icon: const Icon(Icons.refresh_rounded, size: 18),
+            label: Text(
+              _hasRerolledStats
+                  ? '능력치 재추첨 완료 (0회 남음)'
+                  : '능력치 후보 재추첨 (1회 남음)',
+            ),
+          ),
+        ),
+        const SizedBox(height: 12),
         ...List.generate(_statCandidates.length, (index) {
           final stats = _statCandidates[index];
           final isSelected = _selectedCandidateIndex == index;

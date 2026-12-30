@@ -6,8 +6,27 @@ class GameConfig {
 
   static const String appTitle = 'Ethernia Chronicles';
 
-  /// 캐릭터 생성 시 입학 나이 (아카데미 연간 이벤트 루프 포함).
+  /// 캐릭터 생성 시 입학 나이 (아카데미 연간/주간 루프 포함).
   static const int startingAge = 15;
+  static const int academyStartMonth = 3;
+
+  /// 매월 30일 · 1년 12개월(360일) · 주간(7일) 진행 상수.
+  static const int daysPerMonth = 30;
+  static const int monthsPerYear = 12;
+  static const int daysPerYear = daysPerMonth * monthsPerYear;
+  static const int daysPerWeek = 7;
+  static const int maxWeeklyActivities = 3;
+  static const int maxTimetableCourses = 3;
+
+  /// 나이가 들수록 마왕의 힘이 강해지며 몬스터 능력치가 상승하는 연간 배율.
+  static const double monsterAnnualPowerScale = 0.032;
+
+  /// 전직 퀘스트 기본 조건.
+  static const int promotionMinAge = 19;
+  static const double promotionTriggerStatThreshold = 15.0;
+  static const int promotionMinQuestDays = 56;
+  static const double promotionStatGainRequired = 6.0;
+  static const double promotionMinimumTargetStat = 24.0;
 
   /// 왕립 아카데미 졸업 나이 기본 제안값 (추후 기획 확정에 따라 조정 가능).
   static const int academyEndAge = 19;

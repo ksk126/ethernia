@@ -108,6 +108,7 @@ class BattleResolver {
     double defVitMultiplierBonus = 0.0,
     double reviveHealRatioBonus = 0.0,
   }) {
+    final scaledMonster = monster.scaledForAge(character.age);
     final logs = <BattleLogEntry>[];
     final maxPlayerHp =
         (GameConfig.basePlayerHp +
@@ -116,7 +117,7 @@ class BattleResolver {
                 character.stats.wisdom * GameConfig.baseWisHpMultiplier +
                 bonusMaxHp)
             .round();
-    final maxMonsterHp = monster.hp.round();
+    final maxMonsterHp = scaledMonster.hp.round();
 
     // 인벤토리 내 체력 자동 부활 아이템 준비 (저렴한 순으로 먼저 사용).
     final availableRevives = <String>[];
@@ -130,7 +131,7 @@ class BattleResolver {
 
     if (stance == BattleStance.retreat) {
       final escapeChance = (0.45 +
-              (character.stats.dexterity - monster.speed) * 0.05)
+              (character.stats.dexterity - scaledMonster.speed) * 0.05)
           .clamp(0.2, 0.9);
       if (_random.nextDouble() < escapeChance) {
         logs.add(
@@ -140,11 +141,11 @@ class BattleResolver {
             actor: BattleActor.player,
             playerHpAfter: maxPlayerHp,
             monsterHpAfter: maxMonsterHp,
-            message: '${monster.name}의 시선을 따돌리고 무사히 후퇴했습니다.',
+            message: '${scaledMonster.name}의 시선을 따돌리고 무사히 후퇴했습니다.',
           ),
         );
         return BattleResult(
-          monster: monster,
+          monster: scaledMonster,
           stance: stance,
           outcome: BattleOutcomeType.escaped,
           playerRemainingHp: maxPlayerHp,
@@ -161,13 +162,13 @@ class BattleResolver {
           actor: BattleActor.player,
           playerHpAfter: maxPlayerHp,
           monsterHpAfter: maxMonsterHp,
-          message: '후퇴에 실패해 ${monster.name}와(과) 교전에 휘말렸습니다!',
+          message: '후퇴에 실패해 ${scaledMonster.name}와(과) 교전에 휘말렸습니다!',
         ),
       );
     }
 
     var playerHp = maxPlayerHp.toDouble();
-    var monsterHp = monster.hp;
+    var monsterHp = scaledMonster.hp;
 
     final isMagicClass =
         character.classId == 'mage' || character.classId == 'cleric';
@@ -175,12 +176,36 @@ class BattleResolver {
         ? max(character.stats.intelligence, character.stats.wisdom)
         : max(character.stats.strength, character.stats.dexterity * 0.9);
 
+    var promoAtkBonus = 0.0;
+    var promoDefBonus = 0.0;
+    if (character.promotedClassId != null) {
+      promoAtkBonus = switch (character.promotedClassId) {
+        'kingdom_knight' => 0.25,
+        'arch_scholar' => 0.28,
+        'master_artificer' => 0.24,
+        'high_priest' => 0.22,
+        _ => 0.2,
+      };
+      promoDefBonus = switch (character.promotedClassId) {
+        'kingdom_knight' => 0.2,
+        'arch_scholar' => 0.15,
+        'master_artificer' => 0.22,
+        'high_priest' => 0.25,
+        _ => 0.15,
+      };
+    }
+
     var playerAtk =
-        offensiveStat * (GameConfig.baseAtkMultiplier + atkMultiplierBonus) +
+        offensiveStat *
+            (GameConfig.baseAtkMultiplier +
+                atkMultiplierBonus +
+                promoAtkBonus) +
         character.inventory.length * 0.8;
     var playerDef =
         character.stats.vitality *
-            (GameConfig.baseDefVitMultiplier + defVitMultiplierBonus) +
+            (GameConfig.baseDefVitMultiplier +
+                defVitMultiplierBonus +
+                promoDefBonus) +
         character.stats.wisdom * 0.15;
     var playerSpeed = character.stats.dexterity;
     var dodgeChance = (0.06 + character.stats.dexterity * 0.008).clamp(0.05, 0.35);
@@ -209,7 +234,7 @@ class BattleResolver {
         playerDef *= 0.9;
     }
 
-    final playerFirst = playerSpeed >= monster.speed;
+    final playerFirst = playerSpeed >= scaledMonster.speed;
     logs.add(
       BattleLogEntry(
         turn: 0,
@@ -218,8 +243,8 @@ class BattleResolver {
         playerHpAfter: maxPlayerHp,
         monsterHpAfter: maxMonsterHp,
         message:
-            '${character.name} vs ${monster.name} 조우! '
-            '(${playerFirst ? '선제 공격' : '적 선제 공격'})',
+            '${character.name} vs ${scaledMonster.name} 조우! '
+            '(${playerFirst ? '선제 공격' : '적 선제 공격'} · 위협 ×${MonsterDefinition.ageScaleFactor(character.age).toStringAsFixed(2)})',
       ),
     );
 
@@ -229,9 +254,9 @@ class BattleResolver {
           logs: logs,
           turn: turn,
           playerName: character.name,
-          monsterName: monster.name,
+          monsterName: scaledMonster.name,
           atk: playerAtk,
-          monsterDef: monster.defense,
+          monsterDef: scaledMonster.defense,
           monsterHp: monsterHp,
           playerHp: playerHp,
         );
@@ -241,8 +266,8 @@ class BattleResolver {
           logs: logs,
           turn: turn,
           playerName: character.name,
-          monsterName: monster.name,
-          monsterAtk: monster.attack,
+          monsterName: scaledMonster.name,
+          monsterAtk: scaledMonster.attack,
           playerDef: playerDef,
           dodgeChance: dodgeChance,
           isDefensiveStance: stance == BattleStance.defensive,
@@ -267,8 +292,8 @@ class BattleResolver {
           logs: logs,
           turn: turn,
           playerName: character.name,
-          monsterName: monster.name,
-          monsterAtk: monster.attack,
+          monsterName: scaledMonster.name,
+          monsterAtk: scaledMonster.attack,
           playerDef: playerDef,
           dodgeChance: dodgeChance,
           isDefensiveStance: stance == BattleStance.defensive,
@@ -293,9 +318,9 @@ class BattleResolver {
           logs: logs,
           turn: turn,
           playerName: character.name,
-          monsterName: monster.name,
+          monsterName: scaledMonster.name,
           atk: playerAtk,
-          monsterDef: monster.defense,
+          monsterDef: scaledMonster.defense,
           monsterHp: monsterHp,
           playerHp: playerHp,
         );
@@ -307,7 +332,7 @@ class BattleResolver {
         ? BattleOutcomeType.victory
         : BattleOutcomeType.defeat;
     final goldReward = outcome == BattleOutcomeType.victory
-        ? monster.goldReward
+        ? scaledMonster.goldReward
         : 0;
     final finalPlayerHp = max(0, playerHp.round());
     final finalMonsterHp = max(0, monsterHp.round());
@@ -320,7 +345,7 @@ class BattleResolver {
           actor: BattleActor.system,
           playerHpAfter: finalPlayerHp,
           monsterHpAfter: finalMonsterHp,
-          message: '${monster.name} 처치 완료! 보상 골드 +$goldReward',
+          message: '${scaledMonster.name} 처치 완료! 보상 골드 +$goldReward',
         ),
       );
     } else if (playerHp <= 0) {
@@ -348,7 +373,7 @@ class BattleResolver {
     }
 
     return BattleResult(
-      monster: monster,
+      monster: scaledMonster,
       stance: stance,
       outcome: outcome,
       playerRemainingHp: finalPlayerHp,
