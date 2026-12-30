@@ -36,16 +36,29 @@ class EventConditions {
     this.minGold,
     this.minSocialStatus,
     this.minCodexCount,
+    this.minStatSum,
+    this.minYearsSinceLastStep,
+    this.minRuns,
+    List<String> requiredItems = const [],
+    Map<String, int> minRelationships = const {},
+    Map<StatType, double> minRouteStatGains = const {},
   }) : races = List.unmodifiable(races),
        classes = List.unmodifiable(classes),
        traits = List.unmodifiable(traits),
        minStats = Map.unmodifiable(minStats),
        requiredFlags = List.unmodifiable(requiredFlags),
-       excludedFlags = List.unmodifiable(excludedFlags);
+       excludedFlags = List.unmodifiable(excludedFlags),
+       requiredItems = List.unmodifiable(requiredItems),
+       minRelationships = Map.unmodifiable(minRelationships),
+       minRouteStatGains = Map.unmodifiable(minRouteStatGains);
 
   factory EventConditions.fromJson(Map<String, dynamic>? json) {
     if (json == null) return EventConditions();
     final rawMinStats = json['min_stats'] as Map<String, dynamic>? ?? const {};
+    final rawMinRels =
+        json['min_relationships'] as Map<String, dynamic>? ?? const {};
+    final rawGains =
+        json['min_route_stat_gains'] as Map<String, dynamic>? ?? const {};
     return EventConditions(
       races: _stringList(json['races']),
       classes: _stringList(json['classes']),
@@ -61,6 +74,16 @@ class EventConditions {
       minGold: (json['min_gold'] as num?)?.toInt(),
       minSocialStatus: (json['min_social_status'] as num?)?.toInt(),
       minCodexCount: (json['min_codex_count'] as num?)?.toInt(),
+      minStatSum: (json['min_stat_sum'] as num?)?.toDouble(),
+      minYearsSinceLastStep: (json['min_years_since_last_step'] as num?)?.toInt(),
+      minRuns: (json['min_runs'] as num?)?.toInt(),
+      requiredItems: _stringList(json['required_items']),
+      minRelationships: rawMinRels.map(
+        (key, value) => MapEntry(key, (value as num).toInt()),
+      ),
+      minRouteStatGains: rawGains.map(
+        (key, value) => MapEntry(StatType.fromId(key), (value as num).toDouble()),
+      ),
     );
   }
 
@@ -74,6 +97,12 @@ class EventConditions {
   final int? minGold;
   final int? minSocialStatus;
   final int? minCodexCount;
+  final double? minStatSum;
+  final int? minYearsSinceLastStep;
+  final int? minRuns;
+  final List<String> requiredItems;
+  final Map<String, int> minRelationships;
+  final Map<StatType, double> minRouteStatGains;
 }
 
 /// 선택지 판정 조건 (구상안 6.5).

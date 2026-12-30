@@ -852,6 +852,21 @@
     "repeatable": true,
     "choices": [
       {
+        "choice_id": "accept_peaceful_ending",
+        "label": "소중한 인연들과 평온한 은퇴 생활을 맞이한다",
+        "description": "엔딩 [평온한 은퇴 생활] 달성 · 보관함 등록",
+        "outcomes": {
+          "default": {
+            "outcome_id": "ended_peaceful",
+            "result_text": "오랜 세월 쌓아 온 보람과 인연 속에서 더없이 평온한 여생을 맞이했다.",
+            "chronicle_text": "평온한 은퇴 생활을 맞이해 완성된 삶을 마무리했다.",
+            "effects": [
+              { "type": "ending_trigger", "target": "ending_peaceful_retirement" }
+            ]
+          }
+        }
+      },
+      {
         "choice_id": "accept_retire",
         "label": "조용히 은퇴한다",
         "description": "인생이 은퇴로 종료됩니다 (일반 보관함 미등록)",
@@ -942,13 +957,14 @@
   {
     "event_id": "EVT_ENDING_HERO_018",
     "title": "왕국의 수호자 서임",
-    "description": "수년간 왕국 곳곳의 위기를 해결한 공로가 인정되어 국왕이 수호자 작위를 수여하려 한다.",
+    "description": "수십 년간 왕국 곳곳의 위기를 해결한 공로가 인정되어 국왕이 수호자 작위를 수여하려 한다.",
     "category": "special",
-    "year_min": 25,
+    "year_min": 48,
     "year_max": 95,
     "conditions": {
       "academy_phase": "graduated",
-      "min_social_status": 5
+      "min_social_status": 10,
+      "min_stat_sum": 70
     },
     "weight": 26,
     "deferrable": true,
@@ -989,10 +1005,12 @@
     "title": "봉인의 진실을 엮다",
     "description": "북부 유적과 금서고에서 모아 온 모든 기록이 하나의 거대한 퍼즐처럼 맞춰졌다. 이제 이 진실을 세상에 남길 때다.",
     "category": "special",
-    "year_min": 20,
+    "year_min": 50,
     "year_max": 95,
     "conditions": {
-      "required_flags": ["north_ruin_explored"]
+      "required_flags": ["north_ruin_explored"],
+      "min_codex_count": 8,
+      "min_stat_sum": 68
     },
     "weight": 30,
     "deferrable": true,
@@ -1031,13 +1049,14 @@
   {
     "event_id": "EVT_ENDING_GUILD_MASTER_020",
     "title": "대길드의 총수로 추대되다",
-    "description": "두둑한 자본과 신뢰를 쌓아 올린 당신에게 왕국 상인 연합이 총수 자리를 제안했다.",
+    "description": "오랜 세월 자본과 신뢰를 쌓아 올린 당신에게 왕국 상인 연합이 총수 자리를 제안했다.",
     "category": "special",
-    "year_min": 24,
+    "year_min": 49,
     "year_max": 95,
     "conditions": {
       "academy_phase": "graduated",
-      "min_gold": 120
+      "min_gold": 220,
+      "min_social_status": 6
     },
     "weight": 26,
     "deferrable": true,
@@ -1299,15 +1318,15 @@
   },
   {
     "event_id": "EVT_MAIN_CH2_RABBIT_025",
-    "title": "제2장. 이상한 소문 — 오염된 산토끼",
+    "title": "이상한 소문 — 오염된 산토끼",
     "description": "아르카디아 인근 마을 주민들이 평소 온순하던 산토끼들이 갑자기 사람을 공격한다며 도움을 청했다. 토끼굴 깊숙한 곳에서 검은 수정의 기척이 느껴진다.",
     "category": "special",
-    "year_min": 18,
-    "year_max": 23,
+    "year_min": 19,
+    "year_max": 28,
     "conditions": { "academy_phase": "graduated" },
-    "weight": 34,
+    "weight": 26,
     "deferrable": true,
-    "max_defer": 2,
+    "max_defer": 3,
     "special_route_id": "route_demon_lord",
     "starts_special_route": true,
     "choices": [
@@ -1363,15 +1382,20 @@
   },
   {
     "event_id": "EVT_MAIN_CH3_DARKNESS_026",
-    "title": "제3장. 퍼지는 어둠 — 검은 성좌",
+    "title": "퍼지는 어둠 — 검은 성좌",
     "description": "대륙 곳곳에서 실종과 몬스터 남하가 이어진다. 단서를 따라가자 마왕의 부활을 준비하는 비밀 결사 '검은 성좌'의 간부 벨리온의 이름이 떠올랐다.",
     "category": "special",
-    "year_min": 19,
-    "year_max": 28,
-    "conditions": { "required_flags": ["black_mana_trace"] },
-    "weight": 35,
+    "year_min": 24,
+    "year_max": 36,
+    "conditions": {
+      "required_flags": ["black_mana_trace"],
+      "required_items": ["black_crystal"],
+      "min_years_since_last_step": 4,
+      "min_stat_sum": 62
+    },
+    "weight": 24,
     "deferrable": true,
-    "max_defer": 2,
+    "max_defer": 3,
     "special_route_id": "route_demon_lord",
     "choices": [
       {
@@ -1395,7 +1419,7 @@
               { "type": "codex_unlock", "target": "npc_bellion", "meta": "character" },
               { "type": "social_status_delta", "target": "status", "value": 2 }
             ],
-            "follow_up_event_ids": ["EVT_MAIN_CH4_ROYAL_LIE_027"]
+            "follow_up_event_ids": ["EVT_MAIN_DESERT_RITUAL_062"]
           },
           "failure": {
             "outcome_id": "ch3_lost",
@@ -1427,15 +1451,21 @@
   },
   {
     "event_id": "EVT_MAIN_CH4_ROYAL_LIE_027",
-    "title": "제4장. 왕국의 거짓말 — 왕관의 심장",
+    "title": "왕국의 거짓말 — 왕관의 심장",
     "description": "제2왕녀 세레나 에르데인이 비밀리에 당신을 왕궁 지하 기록실로 불렀다. 그곳에는 천공의 낙성 당시 이름이 지워진 마법사와 봉인 유지 유물 '왕관의 심장'의 진실이 놓여 있었다.",
     "category": "special",
-    "year_min": 21,
-    "year_max": 32,
-    "conditions": { "required_flags": ["discovered_black_constellation"] },
-    "weight": 36,
+    "year_min": 33,
+    "year_max": 46,
+    "conditions": {
+      "required_flags": ["discovered_black_constellation"],
+      "required_items": ["cult_cipher_seal"],
+      "min_years_since_last_step": 4,
+      "min_stat_sum": 68,
+      "min_social_status": 4
+    },
+    "weight": 26,
     "deferrable": true,
-    "max_defer": 2,
+    "max_defer": 3,
     "special_route_id": "route_demon_lord",
     "choices": [
       {
@@ -1504,13 +1534,17 @@
   },
   {
     "event_id": "EVT_MAIN_CH5_SEAL_BREAK_028",
-    "title": "제5장. 봉인의 파괴 — 마왕의 목소리",
+    "title": "봉인의 파괴 — 마왕의 목소리",
     "description": "사막 유적과 북부 요새, 세계수에서 동시에 마력 폭주가 터져 나왔다. 봉인이 갈라지는 순간 낯선 목소리가 머릿속을 울린다. '그들은 나를 악이라 부른다. 하지만 그들이 감춘 역사는 누구의 죄인가?'",
     "category": "special",
-    "year_min": 23,
-    "year_max": 38,
-    "conditions": { "required_flags": ["royal_secret_known"] },
-    "weight": 38,
+    "year_min": 40,
+    "year_max": 54,
+    "conditions": {
+      "required_flags": ["royal_secret_known"],
+      "min_years_since_last_step": 5,
+      "min_stat_sum": 72
+    },
+    "weight": 26,
     "deferrable": false,
     "special_route_id": "route_demon_lord",
     "choices": [
@@ -1528,7 +1562,7 @@
               { "type": "stat_delta", "target": "vit", "value": 0.8 },
               { "type": "codex_unlock", "target": "history_fall_of_sky", "meta": "history" }
             ],
-            "follow_up_event_ids": ["EVT_MAIN_CH6_ADVENT_029"]
+            "follow_up_event_ids": ["EVT_MAIN_FINAL_PREP_063"]
           }
         }
       }
@@ -1537,15 +1571,22 @@
   },
   {
     "event_id": "EVT_MAIN_CH6_ADVENT_029",
-    "title": "제6장. 마왕의 강림 — 전선의 검은 기사",
+    "title": "마왕의 강림 — 전선의 검은 기사",
     "description": "봉인이 완전히 무너지자 대륙은 전쟁의 시대로 접어들었다. 마왕의 영역으로 향하는 통로를 막아선 검은 기사를 돌파해야 한다.",
     "category": "crisis",
-    "year_min": 25,
-    "year_max": 48,
-    "conditions": { "required_flags": ["seal_broken"] },
-    "weight": 40,
+    "year_min": 48,
+    "year_max": 64,
+    "conditions": {
+      "required_flags": ["seal_broken", "final_prep_done"],
+      "excluded_flags": ["reached_demon_castle"],
+      "required_items": ["seal_key"],
+      "min_years_since_last_step": 4,
+      "min_stat_sum": 74
+    },
+    "weight": 30,
     "deferrable": true,
-    "max_defer": 2,
+    "max_defer": 3,
+    "repeatable": true,
     "special_route_id": "route_demon_lord",
     "choices": [
       {
@@ -1595,13 +1636,17 @@
   },
   {
     "event_id": "EVT_MAIN_CH7_FINALE_030",
-    "title": "제7장. 최후의 결전 — 마왕",
+    "title": "최후의 결전 — 마왕",
     "description": "마왕의 성 가장 깊은 곳에서 1,000년간 마력에 잠식된 고대 마법사와 마주했다. 이제 어떤 결말을 선택할 것인가?",
     "category": "special",
-    "year_min": 26,
-    "year_max": 70,
-    "conditions": { "required_flags": ["reached_demon_castle"] },
-    "weight": 50,
+    "year_min": 52,
+    "year_max": 78,
+    "conditions": {
+      "required_flags": ["reached_demon_castle"],
+      "min_years_since_last_step": 3,
+      "min_stat_sum": 76
+    },
+    "weight": 36,
     "deferrable": false,
     "special_route_id": "route_demon_lord",
     "choices": [
@@ -1697,6 +1742,23 @@
               { "type": "codex_unlock", "target": "monster_demon_lord", "meta": "monster" },
               { "type": "route_complete", "target": "route_demon_lord" },
               { "type": "ending_trigger", "target": "ending_demon_pact" }
+            ]
+          }
+        }
+      },
+      {
+        "choice_id": "sacrifice_final_hero",
+        "label": "선택 E. 모든 생명을 불살라 마왕을 봉인한다",
+        "description": "희생 엔딩 [최후의 영웅] 달성 · 보관함 등록",
+        "outcomes": {
+          "default": {
+            "outcome_id": "finale_sacrifice",
+            "result_text": "타오르는 빛 속에 마왕의 폭주를 멈추고 왕국을 지켰다. 영웅은 돌아오지 못했다.",
+            "chronicle_text": "스스로의 목숨을 바쳐 마왕의 폭주를 막고 최후의 영웅이 되었다.",
+            "effects": [
+              { "type": "codex_unlock", "target": "monster_demon_lord", "meta": "monster" },
+              { "type": "route_complete", "target": "route_demon_lord" },
+              { "type": "ending_trigger", "target": "ending_final_hero" }
             ]
           }
         }
@@ -1869,9 +1931,14 @@
     "title": "인간 — 잊힌 왕가의 후손",
     "description": "에르데인 왕국의 방계 혈통을 자처하는 학자가 초대 국왕과 고대 마법사의 인연을 밝혀내자고 제안한다.",
     "category": "special",
-    "year_min": 21,
-    "year_max": 55,
-    "conditions": { "races": ["human"], "academy_phase": "graduated" },
+    "year_min": 48,
+    "year_max": 75,
+    "conditions": {
+      "races": ["human"],
+      "academy_phase": "graduated",
+      "min_social_status": 8,
+      "min_stat_sum": 68
+    },
     "weight": 20,
     "deferrable": true,
     "max_defer": 2,
@@ -1917,9 +1984,14 @@
     "title": "엘프 — 세계수의 기억",
     "description": "엘드리엔 숲의 세계수가 당신의 목소리에 공명한다. 뿌리 아래 봉인된 고대 마법사의 기억을 읽고 계승할지 결정해야 한다.",
     "category": "special",
-    "year_min": 21,
-    "year_max": 60,
-    "conditions": { "races": ["elf"], "academy_phase": "graduated" },
+    "year_min": 48,
+    "year_max": 80,
+    "conditions": {
+      "races": ["elf"],
+      "academy_phase": "graduated",
+      "required_items": ["world_tree_leaf"],
+      "min_stat_sum": 68
+    },
     "weight": 22,
     "deferrable": true,
     "max_defer": 2,
@@ -1967,9 +2039,14 @@
     "title": "수인 — 잊힌 발톱",
     "description": "오래된 유적에서 수인 조상들이 에테르의 심장을 지키던 수호자였음을 증명하는 문장을 발견했다. 흩어진 부족들이 당신을 바라본다.",
     "category": "special",
-    "year_min": 21,
-    "year_max": 55,
-    "conditions": { "races": ["beastkin"], "academy_phase": "graduated" },
+    "year_min": 48,
+    "year_max": 75,
+    "conditions": {
+      "races": ["beastkin"],
+      "academy_phase": "graduated",
+      "min_stat_sum": 70,
+      "min_social_status": 6
+    },
     "weight": 22,
     "deferrable": true,
     "max_defer": 2,
@@ -2015,9 +2092,13 @@
     "title": "떠돌이 상인 벨로스의 대형 계약",
     "description": "희귀 유물과 향신료 무역을 주름잡는 벨로스가 대륙 횡단 대상단의 공동 대표 자리를 제안했다.",
     "category": "special",
-    "year_min": 21,
-    "year_max": 60,
-    "conditions": { "academy_phase": "graduated", "min_gold": 80 },
+    "year_min": 48,
+    "year_max": 78,
+    "conditions": {
+      "academy_phase": "graduated",
+      "min_gold": 200,
+      "min_social_status": 5
+    },
     "weight": 22,
     "deferrable": true,
     "max_defer": 2,
@@ -2065,11 +2146,12 @@
     "title": "마탑의 주인 — 고대 에테르의 정점",
     "description": "마법사 협회가 당신의 연구 성과를 높이 평가해 독립 마탑 건립을 허가했다.",
     "category": "special",
-    "year_min": 22,
-    "year_max": 65,
+    "year_min": 50,
+    "year_max": 78,
     "conditions": {
       "academy_phase": "graduated",
-      "min_stats": { "int": 13 }
+      "min_stats": { "int": 18 },
+      "min_stat_sum": 72
     },
     "weight": 20,
     "deferrable": true,
@@ -2116,11 +2198,12 @@
     "title": "검성의 전설 — 마지막 비전 대련",
     "description": "가렌 교관이 오랜 수련 끝에 왕국 최고의 검호 자리를 건 비전 대련을 청해 왔다.",
     "category": "special",
-    "year_min": 22,
-    "year_max": 60,
+    "year_min": 48,
+    "year_max": 72,
     "conditions": {
       "academy_phase": "graduated",
-      "min_stats": { "str": 13 }
+      "min_stats": { "str": 18 },
+      "min_stat_sum": 72
     },
     "weight": 20,
     "deferrable": true,
@@ -2167,11 +2250,12 @@
     "title": "성역의 주인 — 대성당의 부름",
     "description": "흔들리는 시대 속에서 사람들이 당신의 치유와 평온한 의지를 의지한다. 대성당의 최고 지도자 자리가 제안되었다.",
     "category": "special",
-    "year_min": 22,
-    "year_max": 68,
+    "year_min": 50,
+    "year_max": 80,
     "conditions": {
       "academy_phase": "graduated",
-      "min_stats": { "wis": 13 }
+      "min_stats": { "wis": 18 },
+      "min_stat_sum": 70
     },
     "weight": 19,
     "deferrable": true,
@@ -2217,9 +2301,13 @@
     "title": "베테랑 아리아와 대륙 일주 지도",
     "description": "베테랑 모험가 아리아가 당신과 함께 미지의 유적을 누빈 기록을 묶어 대륙 최고의 탐험 지도로 남기자고 제안한다.",
     "category": "special",
-    "year_min": 21,
-    "year_max": 65,
-    "conditions": { "academy_phase": "graduated", "min_codex_count": 4 },
+    "year_min": 48,
+    "year_max": 78,
+    "conditions": {
+      "academy_phase": "graduated",
+      "min_codex_count": 10,
+      "min_stat_sum": 68
+    },
     "weight": 21,
     "deferrable": true,
     "max_defer": 2,
@@ -2264,14 +2352,17 @@
   },
   {
     "event_id": "EVT_META_CREATOR_043",
-    "title": "특수엔딩. 세계의 창조자",
-    "description": "누적된 도감의 비밀이 맞물리며 천공의 낙성 이전의 문이 열렸다. 신이라 불리던 마력 관리 존재가 당신에게 선택을 묻는다.",
+    "title": "신화의 문 너머 — 세계의 창조자",
+    "description": "수많은 생애에서 모은 도감의 비밀이 맞물리며 천공의 낙성 이전의 문이 열렸다. 신이라 불리던 마력 관리 존재가 당신에게 선택을 묻는다.",
     "category": "special",
-    "year_min": 20,
-    "year_max": 90,
+    "year_min": 52,
+    "year_max": 95,
     "conditions": {
-      "required_flags": ["meta_truth_secret_2"],
-      "min_codex_count": 10
+      "required_flags": ["meta_truth_secret_4"],
+      "required_items": ["ancient_tablet", "world_tree_leaf", "ancient_seal_fragment"],
+      "min_codex_count": 20,
+      "min_runs": 2,
+      "min_stat_sum": 76
     },
     "weight": 26,
     "deferrable": true,
@@ -2310,14 +2401,17 @@
   },
   {
     "event_id": "EVT_META_FALL_OF_SKY_044",
-    "title": "특수엔딩. 천공의 낙성 — 기억 장치",
+    "title": "천공의 낙성 — 고대 기억 장치",
     "description": "천공의 낙성 이전의 고대 장치가 깨어나 천 년 전 그날의 진실을 비춘다. 마왕은 재앙을 막으려던 희생자였다.",
     "category": "special",
-    "year_min": 20,
-    "year_max": 90,
+    "year_min": 54,
+    "year_max": 95,
     "conditions": {
-      "required_flags": ["meta_truth_history_2"],
-      "min_codex_count": 12
+      "required_flags": ["meta_truth_history_4", "meta_truth_region_3"],
+      "required_items": ["ancient_tablet", "black_crystal"],
+      "min_codex_count": 24,
+      "min_runs": 2,
+      "min_stat_sum": 74
     },
     "weight": 26,
     "deferrable": true,
@@ -2356,14 +2450,16 @@
   },
   {
     "event_id": "EVT_META_CHRONICLER_045",
-    "title": "특수엔딩. 영원한 기록자",
+    "title": "영원한 기록자 — 미래가 적힌 책",
     "description": "서고 깊숙한 곳에서 당신의 이름과 아직 겪지 않은 미래까지 적힌 '영원한 기록서'를 발견했다. 모든 인생이 하나의 연대기로 이어져 있음을 알게 된다.",
     "category": "special",
-    "year_min": 20,
-    "year_max": 95,
+    "year_min": 56,
+    "year_max": 98,
     "conditions": {
-      "required_flags": ["meta_truth_level_3"],
-      "min_codex_count": 16
+      "required_flags": ["meta_truth_level_4", "meta_truth_secret_4", "meta_truth_history_4"],
+      "required_items": ["ancient_seal_fragment"],
+      "min_codex_count": 30,
+      "min_runs": 3
     },
     "weight": 30,
     "deferrable": true,
@@ -2596,5 +2692,1357 @@
       }
     ],
     "chronicle_text": "광장의 낡은 동상 명판을 보았다."
+  },
+  {
+    "event_id": "EVT_ACADEMY_PROF_ISABEL_052",
+    "title": "이사벨 교수의 신학 문답",
+    "description": "신학 교수 이사벨이 오래된 성배의 문헌을 가리키며, 신이란 과연 무엇이라 생각하는지 조용히 묻는다.",
+    "category": "growth",
+    "year_min": 15,
+    "year_max": 18,
+    "conditions": { "academy_phase": "enrolled" },
+    "weight": 15,
+    "deferrable": true,
+    "max_defer": 1,
+    "choices": [
+      {
+        "choice_id": "study_theology",
+        "label": "신의 기원과 창세 기록을 깊이 탐구한다",
+        "outcomes": {
+          "default": {
+            "outcome_id": "isabel_ok",
+            "result_text": "이사벨 교수는 진지한 시선을 칭찬하며 오래된 성배의 스케치와 기도문을 내어주었다.",
+            "chronicle_text": "이사벨 교수와 신학을 논하며 성배의 단서를 얻었다.",
+            "effects": [
+              { "type": "stat_delta", "target": "wis", "value": 0.9 },
+              { "type": "relationship_change", "target": "npc_isabel", "value": 3 },
+              { "type": "codex_unlock", "target": "npc_isabel", "meta": "character" },
+              { "type": "codex_unlock", "target": "item_sacred_chalice", "meta": "item" }
+            ]
+          }
+        }
+      },
+      {
+        "choice_id": "volunteer_sanctuary",
+        "label": "성당의 치유 봉사로 마음을 다스린다",
+        "outcomes": {
+          "default": {
+            "outcome_id": "isabel_heal",
+            "result_text": "따뜻한 치유의 손길이 마을 사람들의 신뢰로 돌아왔다.",
+            "chronicle_text": "성당 봉사를 통해 신앙과 치유의 기초를 익혔다.",
+            "effects": [
+              { "type": "stat_delta", "target": "wis", "value": 0.6 },
+              { "type": "social_status_delta", "target": "status", "value": 1 },
+              { "type": "codex_unlock", "target": "npc_isabel", "meta": "character" }
+            ]
+          }
+        }
+      }
+    ],
+    "chronicle_text": "이사벨 교수의 신학 문답에 참여했다."
+  },
+  {
+    "event_id": "EVT_ACADEMY_PROF_DWORNELL_053",
+    "title": "드워넬 교수의 연금술 소동",
+    "description": "괴짜 연금술 교수 드워넬의 공방에서 고농도 마력 슬라임이 튀어나왔다! 재료를 정제할 기회이기도 하다.",
+    "category": "adventure",
+    "year_min": 15,
+    "year_max": 18,
+    "conditions": { "academy_phase": "enrolled" },
+    "weight": 15,
+    "deferrable": false,
+    "choices": [
+      {
+        "choice_id": "fight_mana_slime",
+        "label": "마력 슬라임을 진정시키고 핵을 추출한다",
+        "description": "마력 슬라임 자동 전투",
+        "monster_id": "mana_slime",
+        "outcomes": {
+          "success": {
+            "outcome_id": "dwornell_win",
+            "result_text": "드워넬 교수가 환호하며 생명 회복약과 정제된 마력석을 건넸다.",
+            "chronicle_text": "드워넬 교수의 공방에서 마력 슬라임을 제압해 희귀 약품을 얻었다.",
+            "effects": [
+              { "type": "item_add", "target": "healing_potion" },
+              { "type": "item_add", "target": "mana_stone" },
+              { "type": "relationship_change", "target": "npc_dwornell", "value": 3 },
+              { "type": "codex_unlock", "target": "npc_dwornell", "meta": "character" },
+              { "type": "codex_unlock", "target": "monster_mana_slime", "meta": "monster" },
+              { "type": "codex_unlock", "target": "item_mana_stone", "meta": "item" },
+              { "type": "codex_unlock", "target": "item_healing_potion", "meta": "item" }
+            ]
+          },
+          "failure": {
+            "outcome_id": "dwornell_fail",
+            "result_text": "공방이 푸른 거품으로 뒤덮였지만 교수는 재미있다며 웃어넘겼다.",
+            "chronicle_text": "연금술 공방 소동을 수습하다 거품 세례를 맞았다.",
+            "effects": [
+              { "type": "codex_unlock", "target": "npc_dwornell", "meta": "character" },
+              { "type": "codex_unlock", "target": "monster_mana_slime", "meta": "monster" }
+            ]
+          }
+        }
+      }
+    ],
+    "chronicle_text": "드워넬 교수의 연금술 공방을 도왔다."
+  },
+  {
+    "event_id": "EVT_ACADEMY_PROF_LAILA_054",
+    "title": "라일라 교수의 탐험학 노트",
+    "description": "베테랑 모험가 출신 라일라 교수가 종족 전쟁 시대의 옛 야영지와 대륙 항로 지도를 펼쳐 보인다.",
+    "category": "growth",
+    "year_min": 15,
+    "year_max": 18,
+    "conditions": { "academy_phase": "enrolled" },
+    "weight": 15,
+    "deferrable": true,
+    "max_defer": 1,
+    "choices": [
+      {
+        "choice_id": "copy_exploration_notes",
+        "label": "탐험 노트와 종족 전쟁 기록을 필사한다",
+        "outcomes": {
+          "default": {
+            "outcome_id": "laila_ok",
+            "result_text": "라일라 교수는 살아 돌아오는 법과 낯선 땅의 역사를 아낌없이 가르쳐 주었다.",
+            "chronicle_text": "라일라 교수에게 탐험 노트와 종족 전쟁의 역사를 배웠다.",
+            "effects": [
+              { "type": "stat_delta", "target": "dex", "value": 0.6 },
+              { "type": "stat_delta", "target": "vit", "value": 0.5 },
+              { "type": "relationship_change", "target": "npc_laila", "value": 3 },
+              { "type": "codex_unlock", "target": "npc_laila", "meta": "character" },
+              { "type": "codex_unlock", "target": "history_race_war", "meta": "history" }
+            ]
+          }
+        }
+      }
+    ],
+    "chronicle_text": "라일라 교수의 탐험학 수업을 들었다."
+  },
+  {
+    "event_id": "EVT_ANTAG_RAGNAR_055",
+    "title": "북부의 배신자 귀족, 라그나르",
+    "description": "북부 변경의 귀족 라그나르가 마왕의 힘을 빌려서라도 부패한 왕실을 뒤엎겠다고 선언했다.",
+    "category": "crisis",
+    "year_min": 28,
+    "year_max": 52,
+    "conditions": { "academy_phase": "graduated" },
+    "weight": 13,
+    "deferrable": true,
+    "max_defer": 2,
+    "choices": [
+      {
+        "choice_id": "persuade_ragnar",
+        "label": "백성들의 희생을 강조하며 설득한다",
+        "checks": {
+          "stat": "wis",
+          "threshold": 15,
+          "base_success_chance": 0.5,
+          "trait_bonuses": { "charismatic_appearance": 0.2, "calm_judgment": 0.15 }
+        },
+        "outcomes": {
+          "success": {
+            "outcome_id": "ragnar_persuaded",
+            "result_text": "라그나르는 침묵 끝에 검을 거두고 북부 방어에 협력하기로 약속했다.",
+            "chronicle_text": "배신자 귀족 라그나르를 설득해 북부 전선의 피해를 막았다.",
+            "effects": [
+              { "type": "codex_unlock", "target": "npc_ragnar", "meta": "character" },
+              { "type": "social_status_delta", "target": "status", "value": 3 },
+              { "type": "item_add", "target": "snow_iron" },
+              { "type": "codex_unlock", "target": "item_snow_iron", "meta": "item" }
+            ]
+          },
+          "failure": {
+            "outcome_id": "ragnar_clashed",
+            "result_text": "설득은 결렬되었고 북부의 긴장이 한층 높아졌다.",
+            "chronicle_text": "라그나르와의 협상에 실패했으나 그의 야심을 기록했다.",
+            "effects": [
+              { "type": "codex_unlock", "target": "npc_ragnar", "meta": "character" },
+              { "type": "stat_delta", "target": "vit", "value": 0.4 }
+            ]
+          }
+        }
+      },
+      {
+        "choice_id": "oppose_ragnar",
+        "label": "무력으로 그의 음모를 저지한다",
+        "description": "오크 전사 용병과 자동 전투",
+        "monster_id": "orc_warrior",
+        "outcomes": {
+          "success": {
+            "outcome_id": "ragnar_stopped",
+            "result_text": "그의 호위대를 돌파해 반란 자금을 압수하고 라그나르를 물러나게 했다.",
+            "chronicle_text": "라그나르의 호위 병력을 꺾어 음모를 저지했다.",
+            "effects": [
+              { "type": "codex_unlock", "target": "npc_ragnar", "meta": "character" },
+              { "type": "codex_unlock", "target": "monster_orc_warrior", "meta": "monster" },
+              { "type": "gold_delta", "target": "gold", "value": 60 }
+            ]
+          },
+          "failure": {
+            "outcome_id": "ragnar_escaped",
+            "result_text": "라그나르의 병력에 밀려 후퇴했으나 그의 행적을 추적할 단서를 남겼다.",
+            "chronicle_text": "라그나르의 병력 앞에서 고전하며 후퇴했다.",
+            "effects": [
+              { "type": "codex_unlock", "target": "npc_ragnar", "meta": "character" }
+            ]
+          }
+        }
+      }
+    ],
+    "chronicle_text": "북부 귀족 라그나르의 음모와 마주했다."
+  },
+  {
+    "event_id": "EVT_ANTAG_MORGANA_056",
+    "title": "금단 마법사 모르가나의 의식",
+    "description": "버려진 묘지에서 죽음과 생명의 경계를 넘나드는 금단 마법사 모르가나가 심연의 망령을 깨우고 있다.",
+    "category": "crisis",
+    "year_min": 28,
+    "year_max": 58,
+    "conditions": { "academy_phase": "graduated" },
+    "weight": 13,
+    "deferrable": true,
+    "max_defer": 2,
+    "choices": [
+      {
+        "choice_id": "stop_morgana",
+        "label": "심연의 망령을 진압하고 의식을 중단시킨다",
+        "description": "심연의 망령 자동 전투",
+        "monster_id": "abyss_wraith",
+        "outcomes": {
+          "success": {
+            "outcome_id": "morgana_win",
+            "result_text": "모르가나는 씁쓸한 미소와 함께 심연의 보석을 남기고 어둠 속으로 사라졌다.",
+            "chronicle_text": "모르가나의 금단 의식을 막고 심연의 보석을 회수했다.",
+            "effects": [
+              { "type": "codex_unlock", "target": "npc_morgana", "meta": "character" },
+              { "type": "codex_unlock", "target": "monster_abyss_wraith", "meta": "monster" },
+              { "type": "codex_unlock", "target": "item_abyss_gem", "meta": "item" },
+              { "type": "item_add", "target": "abyss_gem" }
+            ]
+          },
+          "failure": {
+            "outcome_id": "morgana_fail",
+            "result_text": "냉기에 밀려 후퇴했으나 금지된 술식의 흔적을 기록했다.",
+            "chronicle_text": "모르가나의 망령에 밀려 물러났다.",
+            "effects": [
+              { "type": "codex_unlock", "target": "npc_morgana", "meta": "character" },
+              { "type": "codex_unlock", "target": "monster_abyss_wraith", "meta": "monster" }
+            ]
+          }
+        }
+      },
+      {
+        "choice_id": "talk_morgana",
+        "label": "대화로 그녀의 진짜 목적을 캐묻는다",
+        "outcomes": {
+          "default": {
+            "outcome_id": "morgana_talk",
+            "result_text": "그녀는 검은 성좌에 충성하는 것이 아니라 천공의 낙성 당시 영혼을 되돌릴 방법을 찾을 뿐이라고 말했다.",
+            "chronicle_text": "모르가나와 대화를 나눠 그녀의 비밀스러운 동기를 알았다.",
+            "effects": [
+              { "type": "codex_unlock", "target": "npc_morgana", "meta": "character" },
+              { "type": "stat_delta", "target": "int", "value": 0.9 }
+            ]
+          }
+        }
+      }
+    ],
+    "chronicle_text": "금단 마법사 모르가나와 조우했다."
+  },
+  {
+    "event_id": "EVT_ANTAG_AZAR_057",
+    "title": "발굴단장 아자르의 유물 독점",
+    "description": "사하라트 유적을 장악한 발굴단장 아자르가 고대 문명의 병기를 독점하려 한다.",
+    "category": "adventure",
+    "year_min": 25,
+    "year_max": 55,
+    "conditions": { "academy_phase": "graduated" },
+    "weight": 13,
+    "deferrable": true,
+    "max_defer": 2,
+    "choices": [
+      {
+        "choice_id": "outwit_azar",
+        "label": "유적의 법칙을 해석해 아자르의 독점을 막는다",
+        "checks": {
+          "stat": "int",
+          "threshold": 14,
+          "base_success_chance": 0.55,
+          "trait_bonuses": { "calm_judgment": 0.15, "curiosity": 0.15 }
+        },
+        "outcomes": {
+          "success": {
+            "outcome_id": "azar_win",
+            "result_text": "고대의 문이 아자르를 거부하고 당신에게 고대의 검을 내어주었다.",
+            "chronicle_text": "아자르의 독점을 막고 유적에서 고대의 검을 손에 넣었다.",
+            "effects": [
+              { "type": "codex_unlock", "target": "npc_azar", "meta": "character" },
+              { "type": "codex_unlock", "target": "item_ancient_sword", "meta": "item" },
+              { "type": "item_add", "target": "ancient_sword" }
+            ]
+          },
+          "failure": {
+            "outcome_id": "azar_lose",
+            "result_text": "아자르가 유물 일부를 빼돌렸지만 유적 구조만큼은 기록했다.",
+            "chronicle_text": "아자르와의 유적 경쟁에서 한발 늦었다.",
+            "effects": [
+              { "type": "codex_unlock", "target": "npc_azar", "meta": "character" }
+            ]
+          }
+        }
+      }
+    ],
+    "chronicle_text": "고대 유적 발굴단장 아자르와 충돌했다."
+  },
+  {
+    "event_id": "EVT_ANTAG_REGENT_058",
+    "title": "왕국의 섭정과의 비밀 회담",
+    "description": "왕궁의 섭정이 당신을 불러 왕국의 평안을 위해서라면 불편한 진실은 영원히 묻혀야 한다고 압박한다.",
+    "category": "daily",
+    "year_min": 28,
+    "year_max": 60,
+    "conditions": { "academy_phase": "graduated" },
+    "weight": 12,
+    "deferrable": false,
+    "choices": [
+      {
+        "choice_id": "accept_regent_deal",
+        "label": "표면상 침묵을 약속하고 영향력을 키운다",
+        "outcomes": {
+          "default": {
+            "outcome_id": "regent_deal",
+            "result_text": "섭정은 만족하며 귀족 사회의 문을 열어주었다.",
+            "chronicle_text": "왕국의 섭정과 거래해 정치적 기반을 넓혔다.",
+            "effects": [
+              { "type": "codex_unlock", "target": "npc_regent", "meta": "character" },
+              { "type": "social_status_delta", "target": "status", "value": 3 },
+              { "type": "gold_delta", "target": "gold", "value": 50 }
+            ]
+          }
+        }
+      },
+      {
+        "choice_id": "defy_regent",
+        "label": "진실을 감추는 일에는 동조하지 않는다",
+        "outcomes": {
+          "default": {
+            "outcome_id": "regent_defied",
+            "result_text": "차거운 시선을 뒤로했으나 스스로의 양심과 의지를 지켜냈다.",
+            "chronicle_text": "왕국의 섭정의 압박을 거절하고 신념을 지켰다.",
+            "effects": [
+              { "type": "codex_unlock", "target": "npc_regent", "meta": "character" },
+              { "type": "stat_delta", "target": "wis", "value": 1.0 }
+            ]
+          }
+        }
+      }
+    ],
+    "chronicle_text": "왕국의 섭정과 회담했다."
+  },
+  {
+    "event_id": "EVT_ACADEMY_ENTRANCE_EXAM_059",
+    "title": "왕립 아카데미 입학 시험",
+    "description": "에르데인 왕국 최고의 교육기관에 들어선 첫 관문. 어떤 방식으로 자신의 재능을 증명할까?",
+    "category": "growth",
+    "year_min": 15,
+    "year_max": 16,
+    "conditions": { "academy_phase": "enrolled" },
+    "weight": 28,
+    "deferrable": false,
+    "choices": [
+      {
+        "choice_id": "exam_sword",
+        "label": "검술 시험에서 두각을 나타낸다",
+        "outcomes": {
+          "default": {
+            "outcome_id": "exam_sword_ok",
+            "result_text": "가렌 교관의 눈길을 끌며 무력의 기본기를 인정받았다.",
+            "chronicle_text": "입학 시험 검술 부문에서 뛰어난 성적을 거두었다.",
+            "effects": [
+              { "type": "stat_delta", "target": "str", "value": 0.9 },
+              { "type": "social_status_delta", "target": "status", "value": 1 }
+            ]
+          }
+        }
+      },
+      {
+        "choice_id": "exam_magic",
+        "label": "마법 이론 시험에서 최고점을 노린다",
+        "outcomes": {
+          "default": {
+            "outcome_id": "exam_magic_ok",
+            "result_text": "세리아 교수가 날카로운 통찰을 칭찬했다.",
+            "chronicle_text": "입학 시험 마법 이론에서 높은 점수를 받았다.",
+            "effects": [
+              { "type": "stat_delta", "target": "int", "value": 0.9 },
+              { "type": "social_status_delta", "target": "status", "value": 1 }
+            ]
+          }
+        }
+      },
+      {
+        "choice_id": "exam_stamina",
+        "label": "체력 시험에서 끝까지 버텨낸다",
+        "outcomes": {
+          "default": {
+            "outcome_id": "exam_stamina_ok",
+            "result_text": "거친 장애물 코스를 가장 먼저 완주해 박수를 받았다.",
+            "chronicle_text": "입학 시험 체력 부문에서 끝내 압도적인 끈기를 보였다.",
+            "effects": [
+              { "type": "stat_delta", "target": "vit", "value": 0.9 },
+              { "type": "stat_delta", "target": "dex", "value": 0.4 }
+            ]
+          }
+        }
+      },
+      {
+        "choice_id": "exam_rescue",
+        "label": "위기에 빠진 동기 생도를 구한다",
+        "outcomes": {
+          "default": {
+            "outcome_id": "exam_rescue_ok",
+            "result_text": "점수보다 사람을 택한 행동이 교수진과 동기들에게 깊은 인상을 남겼다.",
+            "chronicle_text": "입학 시험 도중 위기에 처한 생도를 구해 신뢰를 얻었다.",
+            "effects": [
+              { "type": "relationship_change", "target": "npc_elena", "value": 2 },
+              { "type": "social_status_delta", "target": "status", "value": 2 },
+              { "type": "codex_unlock", "target": "npc_elena", "meta": "character" }
+            ]
+          }
+        }
+      }
+    ],
+    "chronicle_text": "왕립 아카데미 입학 시험을 치렀다."
+  },
+  {
+    "event_id": "EVT_MAIN_NORTH_FORTRESS_060",
+    "title": "북부 요새 함락 위기",
+    "description": "고대 봉화가 꺼지지 않는 북부 요새에 빙결 트롤이 들이닥쳤다. 성벽을 지키거나 주민을 대피시켜야 한다.",
+    "category": "crisis",
+    "year_min": 36,
+    "year_max": 58,
+    "conditions": { "academy_phase": "graduated", "min_stat_sum": 66 },
+    "weight": 15,
+    "deferrable": false,
+    "choices": [
+      {
+        "choice_id": "defend_fortress",
+        "label": "요새 최전선에서 빙결 트롤과 맞선다",
+        "description": "빙결 트롤 자동 전투",
+        "monster_id": "frost_troll",
+        "outcomes": {
+          "success": {
+            "outcome_id": "fortress_saved",
+            "result_text": "요새를 지켜내고 북부 대장장이들에게 설철과 감사의 선물을 받았다.",
+            "chronicle_text": "북부 요새를 지켜내며 빙결 트롤을 격퇴했다.",
+            "effects": [
+              { "type": "item_add", "target": "snow_iron" },
+              { "type": "codex_unlock", "target": "monster_frost_troll", "meta": "monster" },
+              { "type": "codex_unlock", "target": "item_snow_iron", "meta": "item" },
+              { "type": "social_status_delta", "target": "status", "value": 3 }
+            ]
+          },
+          "failure": {
+            "outcome_id": "fortress_retreat",
+            "result_text": "성벽 일부가 무너졌지만 주민들과 함께 가까스로 탈출했다.",
+            "chronicle_text": "북부 요새 함락 속에서 주민들을 이끌고 후퇴했다.",
+            "effects": [
+              { "type": "codex_unlock", "target": "monster_frost_troll", "meta": "monster" },
+              { "type": "stat_delta", "target": "vit", "value": 0.5 }
+            ]
+          }
+        }
+      },
+      {
+        "choice_id": "evacuate_civilians",
+        "label": "주민 대피로를 확보하는 데 집중한다",
+        "outcomes": {
+          "default": {
+            "outcome_id": "civilians_safe",
+            "result_text": "단 한 명의 희생도 없이 아이젠하임으로 주민들을 옮겼다.",
+            "chronicle_text": "북부 요새 위기에서 주민들을 무사히 대피시켰다.",
+            "effects": [
+              { "type": "social_status_delta", "target": "status", "value": 2 },
+              { "type": "stat_delta", "target": "wis", "value": 0.9 }
+            ]
+          }
+        }
+      }
+    ],
+    "chronicle_text": "북부 요새의 위기에 맞섰다."
+  },
+  {
+    "event_id": "EVT_MAIN_WORLD_TREE_SICKNESS_061",
+    "title": "세계수의 병 — 세 종족의 의식",
+    "description": "검은 마력이 엘드리엔의 세계수 뿌리까지 스며들었다. 정화 의식을 위해 폭주하는 숲의 정령을 진정시켜야 한다.",
+    "category": "adventure",
+    "year_min": 32,
+    "year_max": 60,
+    "conditions": { "academy_phase": "graduated", "min_stat_sum": 64 },
+    "weight": 15,
+    "deferrable": true,
+    "max_defer": 2,
+    "choices": [
+      {
+        "choice_id": "calm_spirit",
+        "label": "숲의 정령을 진정시키고 정령석을 받는다",
+        "description": "숲의 정령 자동 전투",
+        "monster_id": "forest_spirit",
+        "outcomes": {
+          "success": {
+            "outcome_id": "spirit_calmed",
+            "result_text": "오염이 가라앉은 정령이 은빛 정령석과 세계수의 잎을 남겼다.",
+            "chronicle_text": "세계수의 병을 막기 위해 숲의 정령을 정화했다.",
+            "effects": [
+              { "type": "item_add", "target": "spirit_stone" },
+              { "type": "item_add", "target": "world_tree_leaf" },
+              { "type": "codex_unlock", "target": "monster_forest_spirit", "meta": "monster" },
+              { "type": "codex_unlock", "target": "item_spirit_stone", "meta": "item" },
+              { "type": "codex_unlock", "target": "item_world_tree_leaf", "meta": "item" }
+            ]
+          },
+          "failure": {
+            "outcome_id": "spirit_lost",
+            "result_text": "거센 바람에 밀렸으나 정화의 단서를 기록했다.",
+            "chronicle_text": "폭주한 숲의 정령에 맞섰으나 뜻을 이루지 못했다.",
+            "effects": [
+              { "type": "codex_unlock", "target": "monster_forest_spirit", "meta": "monster" }
+            ]
+          }
+        }
+      }
+    ],
+    "chronicle_text": "세계수를 병들게 하는 검은 오염에 맞섰다."
+  },
+  {
+    "event_id": "EVT_MAIN_DESERT_RITUAL_062",
+    "title": "사막의 의식 — 검은 성좌의 인장",
+    "description": "사하라트 사막의 고대 유적에서 검은 성좌가 봉인 해제 의식을 준비 중이다. 직전 조사 이후 오랜 시간이 흘렀지만 이제 결단을 내릴 때다.",
+    "category": "special",
+    "year_min": 28,
+    "year_max": 42,
+    "conditions": {
+      "required_flags": ["discovered_black_constellation"],
+      "min_years_since_last_step": 4,
+      "min_stat_sum": 66
+    },
+    "weight": 26,
+    "deferrable": true,
+    "max_defer": 3,
+    "special_route_id": "route_demon_lord",
+    "choices": [
+      {
+        "choice_id": "interrupt_ritual",
+        "label": "의식을 덮쳐 검은 성좌의 인장을 빼앗는다",
+        "checks": {
+          "stat": "dex",
+          "threshold": 14,
+          "base_success_chance": 0.6,
+          "trait_bonuses": { "calm_judgment": 0.15, "lucky": 0.15 }
+        },
+        "outcomes": {
+          "success": {
+            "outcome_id": "ritual_broken",
+            "result_text": "벨리온이 퇴각하며 떨어뜨린 '검은 성좌의 인장'을 회수했다. 왕실과 이어진 암호가 담겨 있다.",
+            "chronicle_text": "사막의 검은 성좌 의식을 방해하고 인장을 확보했다.",
+            "effects": [
+              { "type": "item_add", "target": "cult_cipher_seal" },
+              { "type": "codex_unlock", "target": "item_cult_cipher_seal", "meta": "item" },
+              { "type": "social_status_delta", "target": "status", "value": 2 }
+            ],
+            "follow_up_event_ids": ["EVT_MAIN_CH4_ROYAL_LIE_027"]
+          },
+          "failure": {
+            "outcome_id": "ritual_delayed",
+            "result_text": "벨리온은 놓쳤지만 흩어진 암호 파편으로 인장을 복원했다.",
+            "chronicle_text": "의식을 완전히 막진 못했으나 검은 성좌의 인장을 얻었다.",
+            "effects": [
+              { "type": "item_add", "target": "cult_cipher_seal" },
+              { "type": "codex_unlock", "target": "item_cult_cipher_seal", "meta": "item" }
+            ],
+            "follow_up_event_ids": ["EVT_MAIN_CH4_ROYAL_LIE_027"]
+          }
+        }
+      },
+      {
+        "choice_id": "quit_desert_ritual",
+        "label": "더 이상의 추적을 포기한다",
+        "outcomes": {
+          "default": {
+            "outcome_id": "ritual_quit",
+            "result_text": "모래폭풍 속에서 발길을 돌리며 다른 삶을 선택했다.",
+            "chronicle_text": "검은 성좌 의식 추적을 중단하고 다른 길을 택했다.",
+            "effects": [
+              { "type": "route_fail", "target": "route_demon_lord" }
+            ]
+          }
+        }
+      }
+    ],
+    "chronicle_text": "사막 유적의 검은 성좌 의식에 뛰어들었다."
+  },
+  {
+    "event_id": "EVT_MAIN_FINAL_PREP_063",
+    "title": "최후의 준비 — 봉인의 열쇠",
+    "description": "마왕의 영역에 들어가기 전 마지막 관문. 마왕군 사령관을 꺾고 봉인의 열쇠를 확보해야 한다.",
+    "category": "crisis",
+    "year_min": 44,
+    "year_max": 60,
+    "conditions": {
+      "required_flags": ["seal_broken"],
+      "excluded_flags": ["final_prep_done"],
+      "min_years_since_last_step": 4,
+      "min_stat_sum": 72
+    },
+    "weight": 28,
+    "deferrable": true,
+    "max_defer": 3,
+    "repeatable": true,
+    "special_route_id": "route_demon_lord",
+    "choices": [
+      {
+        "choice_id": "defeat_commander",
+        "label": "마왕군 사령관과 결전을 벌인다",
+        "description": "마왕군 사령관 자동 전투",
+        "monster_id": "demon_commander",
+        "outcomes": {
+          "success": {
+            "outcome_id": "prep_done",
+            "result_text": "사령관을 물리치고 마왕의 성으로 향하는 봉인의 열쇠와 마왕의 파편을 얻었다.",
+            "chronicle_text": "마왕군 사령관을 쓰러뜨리고 봉인의 열쇠를 확보했다.",
+            "effects": [
+              { "type": "flag_set", "target": "final_prep_done" },
+              { "type": "item_add", "target": "seal_key" },
+              { "type": "codex_unlock", "target": "item_seal_key", "meta": "item" },
+              { "type": "codex_unlock", "target": "item_demon_fragment", "meta": "item" },
+              { "type": "codex_unlock", "target": "monster_demon_commander", "meta": "monster" }
+            ],
+            "follow_up_event_ids": ["EVT_MAIN_CH6_ADVENT_029"]
+          },
+          "failure": {
+            "outcome_id": "prep_retry",
+            "result_text": "치열한 전투 끝에 간신히 물러났다. 다시 전열을 가다듬어야 한다.",
+            "chronicle_text": "마왕군 사령관에게 막혀 잠시 후퇴했다.",
+            "effects": [
+              { "type": "codex_unlock", "target": "monster_demon_commander", "meta": "monster" },
+              { "type": "stat_delta", "target": "vit", "value": 0.5 }
+            ]
+          }
+        }
+      },
+      {
+        "choice_id": "leave_war_prep",
+        "label": "결전의 부담을 내려놓는다",
+        "outcomes": {
+          "default": {
+            "outcome_id": "prep_quit",
+            "result_text": "전장의 최전선에서 물러나 다른 여생을 택했다.",
+            "chronicle_text": "마왕군과의 최종 준비에서 물러났다.",
+            "effects": [
+              { "type": "route_fail", "target": "route_demon_lord" }
+            ]
+          }
+        }
+      }
+    ],
+    "chronicle_text": "최후의 결전을 앞두고 마왕군 사령관과 맞섰다."
+  },
+  {
+    "event_id": "EVT_ROUTE_SHADOW_LORD_064",
+    "title": "그림자 군주의 제안",
+    "description": "암시장과 정보 길드의 거물들이 대륙의 숨은 실마리를 쥔 당신을 새 지도자로 추대하려 한다.",
+    "category": "special",
+    "year_min": 49,
+    "year_max": 80,
+    "conditions": {
+      "academy_phase": "graduated",
+      "min_stats": { "dex": 17 },
+      "min_stat_sum": 70
+    },
+    "weight": 18,
+    "deferrable": true,
+    "max_defer": 2,
+    "special_route_id": "route_shadow_lord",
+    "starts_special_route": true,
+    "choices": [
+      {
+        "choice_id": "become_shadow_lord",
+        "label": "어둠 속 정보망의 정점에 선다",
+        "description": "엔딩 [그림자 군주] 달성",
+        "outcomes": {
+          "default": {
+            "outcome_id": "shadow_ended",
+            "result_text": "왕국 전역의 밀서와 소문이 당신의 손끝을 거쳐 흐르기 시작했다.",
+            "chronicle_text": "정보 길드의 정점, 그림자 군주가 되었다.",
+            "effects": [
+              { "type": "route_complete", "target": "route_shadow_lord" },
+              { "type": "ending_trigger", "target": "ending_shadow_lord" }
+            ]
+          }
+        }
+      },
+      {
+        "choice_id": "decline_shadow",
+        "label": "어둠의 권좌를 사양한다",
+        "outcomes": {
+          "default": {
+            "outcome_id": "shadow_no",
+            "result_text": "보이지 않는 왕좌를 뒤로하고 햇빛 아래로 걸어 나왔다.",
+            "chronicle_text": "그림자 군주의 자리를 거절했다.",
+            "effects": [
+              { "type": "route_fail", "target": "route_shadow_lord" }
+            ]
+          }
+        }
+      }
+    ],
+    "chronicle_text": "암시장과 정보 길드의 제안을 받았다."
+  },
+  {
+    "event_id": "EVT_ROUTE_NOBLE_LORD_065",
+    "title": "영주의 탄생 — 하사받은 봉토",
+    "description": "오랜 재산과 정치적 신망 끝에 국왕이 변경의 넓은 영지를 당신에게 맡기려 한다.",
+    "category": "special",
+    "year_min": 50,
+    "year_max": 82,
+    "conditions": {
+      "academy_phase": "graduated",
+      "min_gold": 180,
+      "min_social_status": 8
+    },
+    "weight": 18,
+    "deferrable": true,
+    "max_defer": 2,
+    "special_route_id": "route_noble_lord",
+    "starts_special_route": true,
+    "choices": [
+      {
+        "choice_id": "accept_fief",
+        "label": "영주가 되어 백성과 땅을 일군다",
+        "description": "엔딩 [영주의 탄생] 달성",
+        "outcomes": {
+          "default": {
+            "outcome_id": "noble_ended",
+            "result_text": "평온하고 번영한 영지가 왕국의 든든한 기둥으로 자리 잡았다.",
+            "chronicle_text": "자신의 영지를 하사받아 존경받는 영주가 되었다.",
+            "effects": [
+              { "type": "route_complete", "target": "route_noble_lord" },
+              { "type": "ending_trigger", "target": "ending_noble_lord" }
+            ]
+          }
+        }
+      },
+      {
+        "choice_id": "decline_fief",
+        "label": "영지 통치 대신 자유롭게 남는다",
+        "outcomes": {
+          "default": {
+            "outcome_id": "noble_no",
+            "result_text": "작위의 무게를 내려놓고 여정을 계속했다.",
+            "chronicle_text": "영지 하사 제안을 정중히 사양했다.",
+            "effects": [
+              { "type": "route_fail", "target": "route_noble_lord" }
+            ]
+          }
+        }
+      }
+    ],
+    "chronicle_text": "왕실로부터 영지 하사 제안을 받았다."
+  },
+  {
+    "event_id": "EVT_ROUTE_ARCHMAGE_066",
+    "title": "대마법사의 탄생 — 협회의 영예",
+    "description": "수십 년간의 고대 마법 연구를 기려 마법사 협회가 대마법사 칭호를 수여하려 한다.",
+    "category": "special",
+    "year_min": 50,
+    "year_max": 82,
+    "conditions": {
+      "academy_phase": "graduated",
+      "min_stats": { "int": 17 },
+      "min_codex_count": 10
+    },
+    "weight": 18,
+    "deferrable": true,
+    "max_defer": 2,
+    "special_route_id": "route_archmage",
+    "starts_special_route": true,
+    "choices": [
+      {
+        "choice_id": "accept_archmage",
+        "label": "대마법사의 칭호를 받아들인다",
+        "description": "엔딩 [대마법사의 탄생] 달성",
+        "outcomes": {
+          "default": {
+            "outcome_id": "archmage_ended",
+            "result_text": "수많은 학자가 당신의 연구서를 펼치며 새 시대의 마법을 배웠다.",
+            "chronicle_text": "대륙 최고의 대마법사로 이름을 남겼다.",
+            "effects": [
+              { "type": "route_complete", "target": "route_archmage" },
+              { "type": "ending_trigger", "target": "ending_archmage" }
+            ]
+          }
+        }
+      },
+      {
+        "choice_id": "decline_archmage",
+        "label": "칭호보다 탐구 자체를 계속한다",
+        "outcomes": {
+          "default": {
+            "outcome_id": "archmage_no",
+            "result_text": "영예의 자리를 사양하고 조용히 연구를 이어갔다.",
+            "chronicle_text": "대마법사 추대를 사양했다.",
+            "effects": [
+              { "type": "route_fail", "target": "route_archmage" }
+            ]
+          }
+        }
+      }
+    ],
+    "chronicle_text": "마법사 협회의 대마법사 추대를 받았다."
+  },
+  {
+    "event_id": "EVT_DAILY_TRAINING_067",
+    "title": "끊임없는 수련과 연마",
+    "description": "세월 속에서도 멈추지 않고 스스로를 갈고닦는 시간이다. 어느 분야에 집중할까?",
+    "category": "growth",
+    "year_min": 19,
+    "year_max": 72,
+    "conditions": { "academy_phase": "graduated" },
+    "weight": 26,
+    "deferrable": false,
+    "repeatable": true,
+    "choices": [
+      {
+        "choice_id": "train_body",
+        "label": "검과 신체를 단련한다",
+        "outcomes": {
+          "default": {
+            "outcome_id": "train_body_ok",
+            "result_text": "땀방울이 쌓이며 힘과 체력이 눈에 띄게 단단해졌다.",
+            "chronicle_text": "꾸준한 무력 수련으로 신체 능력을 끌어올렸다.",
+            "effects": [
+              { "type": "stat_delta", "target": "str", "value": 1.0 },
+              { "type": "stat_delta", "target": "vit", "value": 0.9 }
+            ]
+          }
+        }
+      },
+      {
+        "choice_id": "train_mind",
+        "label": "서적과 마법을 연구한다",
+        "outcomes": {
+          "default": {
+            "outcome_id": "train_mind_ok",
+            "result_text": "오래된 마법식을 풀며 지능과 정신력이 깊어졌다.",
+            "chronicle_text": "연구와 사색을 통해 지능과 정신력을 길렀다.",
+            "effects": [
+              { "type": "stat_delta", "target": "int", "value": 1.0 },
+              { "type": "stat_delta", "target": "wis", "value": 0.9 }
+            ]
+          }
+        }
+      },
+      {
+        "choice_id": "train_agility",
+        "label": "기동과 실전 감각을 익힌다",
+        "outcomes": {
+          "default": {
+            "outcome_id": "train_agi_ok",
+            "result_text": "재빠른 몸놀림과 예리한 판단력을 되살렸다.",
+            "chronicle_text": "실전 훈련으로 민첩함과 여유 자금을 챙겼다.",
+            "effects": [
+              { "type": "stat_delta", "target": "dex", "value": 1.1 },
+              { "type": "gold_delta", "target": "gold", "value": 25 }
+            ]
+          }
+        }
+      }
+    ],
+    "chronicle_text": "수련의 한 해를 보냈다."
+  },
+  {
+    "event_id": "EVT_DAILY_VILLAGE_FESTIVAL_068",
+    "title": "마을 축제",
+    "description": "풍년을 축하하는 마을 축제가 열렸다. 웃음과 음악 속에서 소중한 인연을 만날 수 있다.",
+    "category": "daily",
+    "year_min": 19,
+    "year_max": 70,
+    "conditions": {},
+    "weight": 18,
+    "deferrable": false,
+    "repeatable": true,
+    "choices": [
+      {
+        "choice_id": "enjoy_festival",
+        "label": "사람들과 어울려 마음을 쉰다",
+        "outcomes": {
+          "default": {
+            "outcome_id": "festival_ok",
+            "result_text": "오랜만의 평온한 밤이 마음을 든든하게 채워 주었다.",
+            "chronicle_text": "마을 축제에서 이웃들과 웃으며 기력을 되찾았다.",
+            "effects": [
+              { "type": "stat_delta", "target": "wis", "value": 0.7 },
+              { "type": "social_status_delta", "target": "status", "value": 1 }
+            ]
+          }
+        }
+      }
+    ],
+    "chronicle_text": "마을 축제에 참여했다."
+  },
+  {
+    "event_id": "EVT_DAILY_RARE_HERB_069",
+    "title": "숲속의 희귀 약초",
+    "description": "깊은 숲에서 은빛 이슬을 머금은 전설의 약초를 발견했다.",
+    "category": "adventure",
+    "year_min": 19,
+    "year_max": 68,
+    "conditions": {},
+    "weight": 13,
+    "deferrable": true,
+    "max_defer": 1,
+    "choices": [
+      {
+        "choice_id": "harvest_herb",
+        "label": "조심스럽게 채집한다",
+        "outcomes": {
+          "default": {
+            "outcome_id": "herb_ok",
+            "result_text": "불사의 약초를 손상 없이 챙겨 생명력과 지식을 함께 얻었다.",
+            "chronicle_text": "숲속에서 희귀한 불사의 약초를 채집했다.",
+            "effects": [
+              { "type": "item_add", "target": "immortal_herb" },
+              { "type": "codex_unlock", "target": "item_immortal_herb", "meta": "item" },
+              { "type": "stat_delta", "target": "vit", "value": 0.8 }
+            ]
+          }
+        }
+      }
+    ],
+    "chronicle_text": "희귀 약초를 발견했다."
+  },
+  {
+    "event_id": "EVT_DAILY_LOST_CHILD_070",
+    "title": "길 잃은 아이",
+    "description": "안개 낀 숲 초입에서 울고 있는 아이를 발견했다. 마을까지 무사히 데려다줄 수 있다.",
+    "category": "daily",
+    "year_min": 19,
+    "year_max": 65,
+    "conditions": {},
+    "weight": 14,
+    "deferrable": false,
+    "repeatable": true,
+    "choices": [
+      {
+        "choice_id": "guide_child",
+        "label": "아이를 안전하게 가족 품으로 데려다준다",
+        "outcomes": {
+          "default": {
+            "outcome_id": "child_saved",
+            "result_text": "마을 사람들이 깊이 감사하며 작은 답례를 건넸다.",
+            "chronicle_text": "길 잃은 아이를 구해 마을 사람들의 신망을 얻었다.",
+            "effects": [
+              { "type": "social_status_delta", "target": "status", "value": 2 },
+              { "type": "gold_delta", "target": "gold", "value": 20 }
+            ]
+          }
+        }
+      }
+    ],
+    "chronicle_text": "길 잃은 아이를 도왔다."
+  },
+  {
+    "event_id": "EVT_DAILY_MERCHANT_DEAL_071",
+    "title": "상인의 은밀한 제안",
+    "description": "시장 골목의 상인이 희귀 향신료와 보석 중개 거래를 제안했다.",
+    "category": "daily",
+    "year_min": 19,
+    "year_max": 68,
+    "conditions": {},
+    "weight": 18,
+    "deferrable": false,
+    "repeatable": true,
+    "choices": [
+      {
+        "choice_id": "broker_deal",
+        "label": "거래를 중개해 수수료를 얻는다",
+        "outcomes": {
+          "default": {
+            "outcome_id": "deal_ok",
+            "result_text": "탁월한 눈치로 거래를 성사시켜 짭짤한 이윤을 남겼다.",
+            "chronicle_text": "상인의 중개 거래를 성공시켜 큰돈을 벌었다.",
+            "effects": [
+              { "type": "gold_delta", "target": "gold", "value": 55 },
+              { "type": "stat_delta", "target": "dex", "value": 0.4 }
+            ]
+          }
+        }
+      }
+    ],
+    "chronicle_text": "상인의 제안을 받아들였다."
+  },
+  {
+    "event_id": "EVT_DAILY_BLIZZARD_072",
+    "title": "북부의 거센 눈보라",
+    "description": "갑자기 몰아친 눈보라에 시야가 하얗게 가려졌다. 바위굴로 피신하면 뜻밖의 광석을 찾을지도 모른다.",
+    "category": "crisis",
+    "year_min": 20,
+    "year_max": 68,
+    "conditions": {},
+    "weight": 12,
+    "deferrable": false,
+    "repeatable": true,
+    "choices": [
+      {
+        "choice_id": "shelter_cave",
+        "label": "바위굴로 피신해 눈보라를 견딘다",
+        "outcomes": {
+          "default": {
+            "outcome_id": "blizzard_ok",
+            "result_text": "동굴 안쪽에서 푸르게 빛나는 마력빙정을 주웠다.",
+            "chronicle_text": "눈보라를 피해 들어간 굴에서 마력빙정을 얻었다.",
+            "effects": [
+              { "type": "item_add", "target": "ice_crystal" },
+              { "type": "codex_unlock", "target": "item_ice_crystal", "meta": "item" },
+              { "type": "stat_delta", "target": "vit", "value": 0.5 }
+            ]
+          }
+        }
+      }
+    ],
+    "chronicle_text": "북부의 거센 눈보라를 견뎌냈다."
+  },
+  {
+    "event_id": "EVT_DAILY_MISSING_CARAVAN_073",
+    "title": "사라진 상단 수색",
+    "description": "국경 가도를 지나던 상단이 연락이 끊겼다. 수색에 나서자 오크 전사가 길을 막아섰다.",
+    "category": "adventure",
+    "year_min": 20,
+    "year_max": 62,
+    "conditions": {},
+    "weight": 14,
+    "deferrable": true,
+    "max_defer": 1,
+    "choices": [
+      {
+        "choice_id": "rescue_caravan",
+        "label": "오크 전사를 물리치고 상단을 구한다",
+        "description": "오크 전사 자동 전투",
+        "monster_id": "orc_warrior",
+        "outcomes": {
+          "success": {
+            "outcome_id": "caravan_saved",
+            "result_text": "상단이 무사히 돌아왔고 두둑한 사례금과 신임을 얻었다.",
+            "chronicle_text": "사라진 상단을 구해내며 오크 전사를 물리쳤다.",
+            "effects": [
+              { "type": "gold_delta", "target": "gold", "value": 60 },
+              { "type": "social_status_delta", "target": "status", "value": 2 },
+              { "type": "codex_unlock", "target": "monster_orc_warrior", "meta": "monster" }
+            ]
+          },
+          "failure": {
+            "outcome_id": "caravan_partial",
+            "result_text": "고전 끝에 상단 일부만 대피시켰으나 값진 실전 경험을 얻었다.",
+            "chronicle_text": "상단 수색 중 오크 전사와 치열하게 싸우고 물러났다.",
+            "effects": [
+              { "type": "stat_delta", "target": "vit", "value": 0.5 },
+              { "type": "codex_unlock", "target": "monster_orc_warrior", "meta": "monster" }
+            ]
+          }
+        }
+      }
+    ],
+    "chronicle_text": "사라진 상단을 수색했다."
+  },
+  {
+    "event_id": "EVT_DAILY_MYSTERIOUS_LETTER_074",
+    "title": "의문의 편지와 고블린 습격",
+    "description": "발신인 없는 편지가 가리킨 마을 외곽에서 고블린 무리가 소동을 벌이고 있었다.",
+    "category": "adventure",
+    "year_min": 19,
+    "year_max": 58,
+    "conditions": {},
+    "weight": 14,
+    "deferrable": false,
+    "repeatable": true,
+    "choices": [
+      {
+        "choice_id": "clear_goblins",
+        "label": "고블린 무리를 몰아내고 편지의 흔적을 찾는다",
+        "description": "고블린 자동 전투",
+        "monster_id": "goblin",
+        "outcomes": {
+          "success": {
+            "outcome_id": "goblin_cleared",
+            "result_text": "고블린들을 물리친 자리에서 오래된 지도 조각을 발견했다.",
+            "chronicle_text": "고블린 소동을 정리하고 의문의 단서를 얻었다.",
+            "effects": [
+              { "type": "gold_delta", "target": "gold", "value": 30 },
+              { "type": "codex_unlock", "target": "monster_goblin", "meta": "monster" },
+              { "type": "stat_delta", "target": "dex", "value": 0.5 }
+            ]
+          },
+          "failure": {
+            "outcome_id": "goblin_failed",
+            "result_text": "기습에 밀려 잠시 후퇴했지만 마을 경비대에 경고했다.",
+            "chronicle_text": "고블린 무리와의 교전에서 밀려 후퇴했다.",
+            "effects": [
+              { "type": "codex_unlock", "target": "monster_goblin", "meta": "monster" }
+            ]
+          }
+        }
+      }
+    ],
+    "chronicle_text": "의문의 편지를 따라 변경으로 향했다."
+  },
+  {
+    "event_id": "EVT_DAILY_RARE_WYVERN_075",
+    "title": "하늘을 가르는 심연 와이번",
+    "description": "오래된 유적 상공에 전설 속 희귀 마물, 심연 와이번이 모습을 드러냈다.",
+    "category": "adventure",
+    "year_min": 32,
+    "year_max": 72,
+    "conditions": { "academy_phase": "graduated", "min_stat_sum": 66 },
+    "weight": 11,
+    "deferrable": true,
+    "max_defer": 2,
+    "choices": [
+      {
+        "choice_id": "fight_wyvern",
+        "label": "심연 와이번과 맞서 용의 비늘을 노린다",
+        "description": "심연 와이번 자동 전투",
+        "monster_id": "abyss_wyvern",
+        "outcomes": {
+          "success": {
+            "outcome_id": "wyvern_won",
+            "result_text": "비룡을 제압하고 찬란한 용의 비늘을 전리품으로 챙겼다.",
+            "chronicle_text": "심연 와이번을 쓰러뜨리고 용의 비늘을 획득했다.",
+            "effects": [
+              { "type": "item_add", "target": "dragon_scale" },
+              { "type": "codex_unlock", "target": "monster_abyss_wyvern", "meta": "monster" },
+              { "type": "codex_unlock", "target": "item_dragon_scale", "meta": "item" },
+              { "type": "social_status_delta", "target": "status", "value": 3 }
+            ]
+          },
+          "failure": {
+            "outcome_id": "wyvern_lost",
+            "result_text": "거센 날갯짓에 밀려났지만 희귀 마물의 모습을 도감에 남겼다.",
+            "chronicle_text": "심연 와이번과 맞섰다가 후퇴했다.",
+            "effects": [
+              { "type": "codex_unlock", "target": "monster_abyss_wyvern", "meta": "monster" }
+            ]
+          }
+        }
+      }
+    ],
+    "chronicle_text": "심연 와이번과 조우했다."
+  },
+  {
+    "event_id": "EVT_DAILY_OLD_PROMISE_076",
+    "title": "오래된 약속",
+    "description": "아카데미 시절 함께 나눴던 약속을 기억해 낸 친구가 작은 선물을 들고 찾아왔다.",
+    "category": "daily",
+    "year_min": 28,
+    "year_max": 68,
+    "conditions": { "academy_phase": "graduated" },
+    "weight": 15,
+    "deferrable": false,
+    "choices": [
+      {
+        "choice_id": "keep_promise",
+        "label": "약속을 지키며 지난 세월을 나눈다",
+        "outcomes": {
+          "default": {
+            "outcome_id": "promise_kept",
+            "result_text": "긴 시간이 흘러도 변치 않은 우정이 마음을 따뜻하게 데워 주었다.",
+            "chronicle_text": "오래전 동기와의 약속을 지키며 우정을 다졌다.",
+            "effects": [
+              { "type": "relationship_change", "target": "npc_rival", "value": 3 },
+              { "type": "stat_delta", "target": "wis", "value": 0.8 },
+              { "type": "social_status_delta", "target": "status", "value": 1 }
+            ]
+          }
+        }
+      }
+    ],
+    "chronicle_text": "오래된 약속을 되새겼다."
+  },
+  {
+    "event_id": "EVT_LEGACY_ELF_HEIR_077",
+    "title": "전생의 소문 — 세계수의 노래",
+    "description": "엘드리엔 숲을 다녀온 여행자가 세계수의 계승자 '{legacy_name}'이 남긴 정령의 노래를 들려주었다.",
+    "category": "daily",
+    "year_min": 15,
+    "year_max": 50,
+    "conditions": { "required_flags": ["legacy_ending_ending_elf_heir"] },
+    "weight": 15,
+    "deferrable": false,
+    "legacy_ending_key": "ending_elf_heir",
+    "choices": [
+      {
+        "choice_id": "hear_elf_song",
+        "label": "노래를 들으며 마음을 가다듬는다",
+        "outcomes": {
+          "default": {
+            "outcome_id": "elf_rumor_ok",
+            "result_text": "'{legacy_name}'이 지켜낸 숲의 숨결이 아득히 전해졌다.",
+            "chronicle_text": "세계수의 계승자 '{legacy_name}'의 노래 소문을 들었다.",
+            "effects": [
+              { "type": "stat_delta", "target": "wis", "value": 0.6 }
+            ]
+          }
+        }
+      }
+    ],
+    "chronicle_text": "세계수의 노래 소문을 들었다."
+  },
+  {
+    "event_id": "EVT_LEGACY_BEAST_CHIEF_078",
+    "title": "전생의 소문 — 연맹의 깃발",
+    "description": "북부 상인들이 수인 부족들을 하나로 묶은 대부족의 수장 '{legacy_name}'의 깃발 이야기를 전했다.",
+    "category": "daily",
+    "year_min": 15,
+    "year_max": 50,
+    "conditions": { "required_flags": ["legacy_ending_ending_beast_chieftain"] },
+    "weight": 15,
+    "deferrable": false,
+    "legacy_ending_key": "ending_beast_chieftain",
+    "choices": [
+      {
+        "choice_id": "hear_beast_rumor",
+        "label": "통합의 일화를 기억한다",
+        "outcomes": {
+          "default": {
+            "outcome_id": "beast_rumor_ok",
+            "result_text": "'{legacy_name}'이 세운 긍지가 전율처럼 전해졌다.",
+            "chronicle_text": "대부족의 수장 '{legacy_name}'의 일화를 들었다.",
+            "effects": [
+              { "type": "stat_delta", "target": "str", "value": 0.6 }
+            ]
+          }
+        }
+      }
+    ],
+    "chronicle_text": "수인 연맹의 깃발 소문을 들었다."
+  },
+  {
+    "event_id": "EVT_LEGACY_DEMON_REDEEMED_079",
+    "title": "전생의 소문 — 정화된 하늘",
+    "description": "노학자가 오래전 검이 아닌 진실로 마왕을 구원한 '{legacy_name}'의 기적을 조용히 들려주었다.",
+    "category": "daily",
+    "year_min": 15,
+    "year_max": 50,
+    "conditions": { "required_flags": ["legacy_ending_ending_demon_redeemed"] },
+    "weight": 15,
+    "deferrable": false,
+    "legacy_ending_key": "ending_demon_redeemed",
+    "choices": [
+      {
+        "choice_id": "hear_redeem_rumor",
+        "label": "구원의 기록을 마음에 새긴다",
+        "outcomes": {
+          "default": {
+            "outcome_id": "redeem_rumor_ok",
+            "result_text": "'{legacy_name}'이 남긴 화해의 빛이 긴 평온을 선사했다.",
+            "chronicle_text": "마왕을 구원한 '{legacy_name}'의 이야기를 전해 들었다.",
+            "effects": [
+              { "type": "stat_delta", "target": "wis", "value": 0.7 },
+              { "type": "stat_delta", "target": "int", "value": 0.4 }
+            ]
+          }
+        }
+      }
+    ],
+    "chronicle_text": "구원자의 전설을 들었다."
+  },
+  {
+    "event_id": "EVT_LEGACY_DEMON_PACT_080",
+    "title": "전생의 소문 — 깨진 왕관의 계약",
+    "description": "주점 구석에서 왕실의 질서를 뒤흔든 '{legacy_name}'의 금단 계약 소문이 조심스레 떠돈다.",
+    "category": "daily",
+    "year_min": 15,
+    "year_max": 50,
+    "conditions": { "required_flags": ["legacy_ending_ending_demon_pact"] },
+    "weight": 15,
+    "deferrable": false,
+    "legacy_ending_key": "ending_demon_pact",
+    "choices": [
+      {
+        "choice_id": "hear_pact_rumor",
+        "label": "속삭임의 의미를 되짚는다",
+        "outcomes": {
+          "default": {
+            "outcome_id": "pact_rumor_ok",
+            "result_text": "'{legacy_name}'이 남긴 반역의 흔적이 기묘한 통찰을 주었다.",
+            "chronicle_text": "마왕과의 동맹 '{legacy_name}'에 얽힌 소문을 들었다.",
+            "effects": [
+              { "type": "stat_delta", "target": "int", "value": 0.6 },
+              { "type": "stat_delta", "target": "dex", "value": 0.4 }
+            ]
+          }
+        }
+      }
+    ],
+    "chronicle_text": "깨진 왕관의 계약 소문을 들었다."
+  },
+  {
+    "event_id": "EVT_LEGACY_RESTORER_081",
+    "title": "전생의 소문 — 되살아난 고대 문장",
+    "description": "아카데미 서고에서 잃어버린 시대의 복원자 '{legacy_name}'이 복원한 고대 회로도가 화제다.",
+    "category": "daily",
+    "year_min": 15,
+    "year_max": 50,
+    "conditions": { "required_flags": ["legacy_ending_ending_lost_era_restorer"] },
+    "weight": 15,
+    "deferrable": false,
+    "legacy_ending_key": "ending_lost_era_restorer",
+    "choices": [
+      {
+        "choice_id": "hear_restorer_rumor",
+        "label": "복원된 도면을 살펴본다",
+        "outcomes": {
+          "default": {
+            "outcome_id": "restorer_rumor_ok",
+            "result_text": "'{legacy_name}'의 통찰이 담긴 도면 덕분에 지식이 깊어졌다.",
+            "chronicle_text": "복원자 '{legacy_name}'의 고대 도면을 살펴보았다.",
+            "effects": [
+              { "type": "stat_delta", "target": "int", "value": 0.8 }
+            ]
+          }
+        }
+      }
+    ],
+    "chronicle_text": "되살아난 고대 문장 소문을 들었다."
+  },
+  {
+    "event_id": "EVT_LEGACY_FINAL_HERO_082",
+    "title": "전생의 소문 — 이름 없는 추모비",
+    "description": "왕도 성문 밖 추모비에 자신을 희생해 왕국을 지킨 최후의 영웅 '{legacy_name}'의 이름이 새겨져 있다.",
+    "category": "daily",
+    "year_min": 15,
+    "year_max": 50,
+    "conditions": { "required_flags": ["legacy_ending_ending_final_hero"] },
+    "weight": 15,
+    "deferrable": false,
+    "legacy_ending_key": "ending_final_hero",
+    "choices": [
+      {
+        "choice_id": "pay_respects_hero",
+        "label": "잠시 고개를 숙여 묵념한다",
+        "outcomes": {
+          "default": {
+            "outcome_id": "hero_rumor_ok",
+            "result_text": "'{legacy_name}'의 숭고한 희생을 떠올리며 굳건한 용기를 얻었다.",
+            "chronicle_text": "최후의 영웅 '{legacy_name}'의 추모비 앞에서 마음을 다졌다.",
+            "effects": [
+              { "type": "stat_delta", "target": "vit", "value": 0.5 },
+              { "type": "stat_delta", "target": "wis", "value": 0.5 }
+            ]
+          }
+        }
+      }
+    ],
+    "chronicle_text": "최후의 영웅 추모비를 지나쳤다."
   }
 ]

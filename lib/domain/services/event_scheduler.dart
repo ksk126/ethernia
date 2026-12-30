@@ -45,6 +45,7 @@ class EventScheduler {
     EventDefinition event, {
     Set<String> accountFlags = const {},
     int codexCount = 0,
+    int totalRuns = 1,
   }) {
     if (character.age < event.yearMin || character.age > event.yearMax) {
       return false;
@@ -114,6 +115,42 @@ class EventScheduler {
         codexCount < conditions.minCodexCount!) {
       return false;
     }
+    if (conditions.minStatSum != null &&
+        character.stats.total < conditions.minStatSum!) {
+      return false;
+    }
+    if (conditions.minRuns != null && totalRuns < conditions.minRuns!) {
+      return false;
+    }
+    if (conditions.requiredItems.isNotEmpty &&
+        !conditions.requiredItems.every(character.inventory.contains)) {
+      return false;
+    }
+    for (final entry in conditions.minRelationships.entries) {
+      if ((character.relationships[entry.key] ?? 0) < entry.value) {
+        return false;
+      }
+    }
+    if (conditions.minYearsSinceLastStep != null && routeId != null) {
+      final lastAge = character.routeLastStepAge[routeId];
+      if (lastAge != null &&
+          (character.age - lastAge) < conditions.minYearsSinceLastStep!) {
+        return false;
+      }
+    }
+    if (conditions.minRouteStatGains.isNotEmpty && routeId != null) {
+      final baseline = character.routeBaselineStats[routeId];
+      if (baseline != null) {
+        for (final entry in conditions.minRouteStatGains.entries) {
+          final gained =
+              character.stats.getValue(entry.key) -
+              baseline.getValue(entry.key);
+          if (gained + 1e-9 < entry.value) {
+            return false;
+          }
+        }
+      }
+    }
 
     return true;
   }
@@ -124,6 +161,7 @@ class EventScheduler {
     required List<EventDefinition> eventPool,
     Set<String> accountFlags = const {},
     int codexCount = 0,
+    int totalRuns = 1,
     int? overrideCount,
   }) {
     final targetCount = (overrideCount ?? rollAnnualEventCount()).clamp(1, 3);
@@ -143,6 +181,7 @@ class EventScheduler {
         candidate,
         accountFlags: accountFlags,
         codexCount: codexCount,
+        totalRuns: totalRuns,
       )) {
         selected.add(candidate);
         consumedFollowUps.add(followUpId);
@@ -159,6 +198,7 @@ class EventScheduler {
                 event,
                 accountFlags: accountFlags,
                 codexCount: codexCount,
+                totalRuns: totalRuns,
               ) &&
               !selected.any((chosen) => chosen.eventId == event.eventId),
         )

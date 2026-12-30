@@ -100,6 +100,9 @@ class EventResolver {
     final relationships = Map<String, int>.from(character.relationships);
     final flags = Set<String>.from(character.flags);
     final failedRoutes = Set<String>.from(character.failedSpecialRoutes);
+    final routeLastStepAge = Map<String, int>.from(character.routeLastStepAge);
+    final routeBaselineStats =
+        Map<String, Stats>.from(character.routeBaselineStats);
     var activeRouteId = character.activeSpecialRouteId;
     var clearActiveRoute = false;
     final effectLabels = <String>[];
@@ -158,6 +161,8 @@ class EventResolver {
         case EventEffectType.routeStart:
           activeRouteId = effect.target;
           clearActiveRoute = false;
+          routeLastStepAge[effect.target] = character.age;
+          routeBaselineStats[effect.target] = stats;
           effectLabels.add('특수 루트 시작');
         case EventEffectType.routeComplete:
           if (activeRouteId == effect.target) {
@@ -231,6 +236,14 @@ class EventResolver {
         ),
       );
 
+    // 루트 소속 소챕터를 진행하면 직전 진행 나이와 능력치 스냅샷을 갱신한다.
+    // (다음 소챕터의 쿨다운 및 상대 +N 성장 조건 판정에 사용)
+    if (event.specialRouteId != null &&
+        !failedRoutes.contains(event.specialRouteId)) {
+      routeLastStepAge[event.specialRouteId!] = character.age;
+      routeBaselineStats[event.specialRouteId!] = stats;
+    }
+
     final updatedCharacter = character.copyWith(
       stats: stats,
       gold: gold,
@@ -244,6 +257,8 @@ class EventResolver {
       activeSpecialRouteId: activeRouteId,
       clearActiveSpecialRoute: clearActiveRoute,
       failedSpecialRoutes: failedRoutes,
+      routeLastStepAge: routeLastStepAge,
+      routeBaselineStats: routeBaselineStats,
     );
 
     return EventResolutionResult(

@@ -145,6 +145,8 @@ class Character {
     List<String> pendingFollowUpIds = const [],
     this.activeSpecialRouteId,
     Set<String> failedSpecialRoutes = const {},
+    Map<String, int> routeLastStepAge = const {},
+    Map<String, Stats> routeBaselineStats = const {},
     this.runStatus = RunStatus.active,
     this.endingId,
     this.isAcademyTopGraduate = false,
@@ -157,7 +159,9 @@ class Character {
        eventStates = List.unmodifiable(eventStates),
        chronicle = List.unmodifiable(chronicle),
        pendingFollowUpIds = List.unmodifiable(pendingFollowUpIds),
-       failedSpecialRoutes = Set.unmodifiable(failedSpecialRoutes);
+       failedSpecialRoutes = Set.unmodifiable(failedSpecialRoutes),
+       routeLastStepAge = Map.unmodifiable(routeLastStepAge),
+       routeBaselineStats = Map.unmodifiable(routeBaselineStats);
 
   factory Character.fromJson(Map<String, dynamic> json) {
     final rawMainStats = json['mainStats'] as List<dynamic>? ?? const [];
@@ -173,6 +177,10 @@ class Character {
     final rawFollowUps = json['pendingFollowUpIds'] as List<dynamic>? ?? const [];
     final rawFailedRoutes =
         json['failedSpecialRoutes'] as List<dynamic>? ?? const [];
+    final rawRouteAges =
+        json['routeLastStepAge'] as Map<String, dynamic>? ?? const {};
+    final rawRouteBaselines =
+        json['routeBaselineStats'] as Map<String, dynamic>? ?? const {};
 
     return Character(
       id: json['id'] as String,
@@ -211,6 +219,13 @@ class Character {
       activeSpecialRouteId: json['activeSpecialRouteId'] as String?,
       failedSpecialRoutes:
           rawFailedRoutes.map((item) => item.toString()).toSet(),
+      routeLastStepAge: rawRouteAges.map(
+        (key, value) => MapEntry(key, (value as num).toInt()),
+      ),
+      routeBaselineStats: rawRouteBaselines.map(
+        (key, value) =>
+            MapEntry(key, Stats.fromJson(value as Map<String, dynamic>)),
+      ),
       runStatus: RunStatus.fromId(
         json['runStatus'] as String? ?? RunStatus.active.id,
       ),
@@ -246,6 +261,12 @@ class Character {
 
   /// 이번 인생에서 실패·포기한 특수 루트 목록 (다음 인생에서는 재도전 가능).
   final Set<String> failedSpecialRoutes;
+
+  /// 각 특수/메인 루트의 직전 소챕터를 진행한 나이 (연속 진행 방지 쿨다운용).
+  final Map<String, int> routeLastStepAge;
+
+  /// 각 루트의 직전 소챕터 완료 시점 능력치 스냅샷 (상대 +N 성장 조건 판정용).
+  final Map<String, Stats> routeBaselineStats;
   final RunStatus runStatus;
   final String? endingId;
   final bool isAcademyTopGraduate;
@@ -294,6 +315,8 @@ class Character {
     String? activeSpecialRouteId,
     bool clearActiveSpecialRoute = false,
     Set<String>? failedSpecialRoutes,
+    Map<String, int>? routeLastStepAge,
+    Map<String, Stats>? routeBaselineStats,
     RunStatus? runStatus,
     String? endingId,
     bool clearEndingId = false,
@@ -322,6 +345,8 @@ class Character {
           ? null
           : (activeSpecialRouteId ?? this.activeSpecialRouteId),
       failedSpecialRoutes: failedSpecialRoutes ?? this.failedSpecialRoutes,
+      routeLastStepAge: routeLastStepAge ?? this.routeLastStepAge,
+      routeBaselineStats: routeBaselineStats ?? this.routeBaselineStats,
       runStatus: runStatus ?? this.runStatus,
       endingId: clearEndingId ? null : (endingId ?? this.endingId),
       isAcademyTopGraduate: isAcademyTopGraduate ?? this.isAcademyTopGraduate,
@@ -351,6 +376,10 @@ class Character {
       'pendingFollowUpIds': pendingFollowUpIds,
       'activeSpecialRouteId': activeSpecialRouteId,
       'failedSpecialRoutes': failedSpecialRoutes.toList(),
+      'routeLastStepAge': routeLastStepAge,
+      'routeBaselineStats': routeBaselineStats.map(
+        (key, value) => MapEntry(key, value.toJson()),
+      ),
       'runStatus': runStatus.id,
       'endingId': endingId,
       'isAcademyTopGraduate': isAcademyTopGraduate,

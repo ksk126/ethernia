@@ -520,5 +520,273 @@
       "1": "누군가 대륙의 모든 삶과 죽음을 기록하고 있다는 증거다.",
       "2": "플레이어가 겪은 여러 인생의 연대기가 곧 세계의 살아 있는 기록이다."
     }
+  },
+  {
+    "entry_id": "npc_isabel",
+    "category": "character",
+    "title": "이사벨 교수",
+    "unlock_hint": "왕립 아카데미 신학 강의에서 만나보세요.",
+    "stages": {
+      "1": "신의 존재와 세계의 기원을 진지하게 탐구하는 신학 교수.",
+      "2": "창세 시대의 기록 속에 감춰진 초월적 마력 관리자의 흔적을 쫓는다."
+    }
+  },
+  {
+    "entry_id": "npc_dwornell",
+    "category": "character",
+    "title": "드워넬 교수",
+    "unlock_hint": "아카데미 연금술 공방 사건에서 만나보세요.",
+    "stages": {
+      "1": "괴짜 연금술 연구자이자 희귀 아이템 제작의 명인.",
+      "2": "오염된 마력석을 정화할 수 있는 시약 연구를 이어가고 있다."
+    }
+  },
+  {
+    "entry_id": "npc_laila",
+    "category": "character",
+    "title": "라일라 교수",
+    "unlock_hint": "아카데미 탐험학 실습에서 인연을 맺어보세요.",
+    "stages": {
+      "1": "대륙 곳곳을 누빈 베테랑 모험가 출신의 탐험학 교수.",
+      "2": "고대 유적과 안전 항로에 대한 방대한 노트를 제자들에게 전수한다."
+    }
+  },
+  {
+    "entry_id": "npc_ragnar",
+    "category": "character",
+    "title": "라그나르",
+    "unlock_hint": "북부 프로스트하임 정치·배신 사건에서 조우합니다.",
+    "stages": {
+      "1": "북부의 야심 찬 귀족. 마왕의 힘을 이용해 왕국을 지배하려 한다.",
+      "2": "설득이나 대결 결과에 따라 북부 전선의 운명이 크게 달라진다."
+    }
+  },
+  {
+    "entry_id": "npc_morgana",
+    "category": "character",
+    "title": "모르가나",
+    "unlock_hint": "금단 마법과 망령이 출몰하는 사건에서 만나보세요.",
+    "stages": {
+      "1": "죽음과 생명의 경계를 연구하는 금단 마법사다.",
+      "2": "검은 성좌와 손을 잡았지만 본심은 불멸의 비밀을 밝히는 데 있다."
+    }
+  },
+  {
+    "entry_id": "npc_azar",
+    "category": "character",
+    "title": "아자르 발굴단장",
+    "unlock_hint": "사하라트 고대 도시 발굴 사건에서 만나보세요.",
+    "stages": {
+      "1": "사막 유적을 독점하려는 냉혹한 고대 유적 발굴단장.",
+      "2": "천공의 낙성 이전의 병기를 손에 넣으려 한다."
+    }
+  },
+  {
+    "entry_id": "npc_regent",
+    "category": "character",
+    "title": "왕국의 섭정",
+    "unlock_hint": "아르카디아 왕실 정치 사건에서 마주칩니다.",
+    "stages": {
+      "1": "봉인과 왕권 유지를 최우선으로 삼는 냉정한 권력가.",
+      "2": "왕국의 혼란을 막기 위해서라면 진실의 은폐도 마다하지 않는다."
+    }
+  },
+  {
+    "entry_id": "monster_forest_spirit",
+    "category": "monster",
+    "title": "숲의 정령",
+    "unlock_hint": "엘드리엔 숲 사건에서 조우할 수 있습니다.",
+    "stages": {
+      "1": "원래 온순한 자연 정령이었으나 오염 탓에 인간을 경계한다.",
+      "2": "정령석의 공명으로 본래의 성정을 되찾을 수 있다."
+    }
+  },
+  {
+    "entry_id": "monster_goblin",
+    "category": "monster",
+    "title": "고블린",
+    "unlock_hint": "변경 마을 토벌 의뢰에서 만날 수 있습니다.",
+    "stages": {
+      "1": "떼를 지어 출몰하는 소형 마물.",
+      "2": "검은 마력 확산 이후 조직적인 약탈이 잦아졌다."
+    }
+  },
+  {
+    "entry_id": "monster_orc_warrior",
+    "category": "monster",
+    "title": "오크 전사",
+    "unlock_hint": "국경 전선이나 토벌 사건에서 조우할 수 있습니다.",
+    "stages": {
+      "1": "무거운 도끼를 휘두르는 강한 체력의 마물.",
+      "2": "느린 동작을 노린 회피나 마법 공격이 효과적이다."
+    }
+  },
+  {
+    "entry_id": "monster_frost_troll",
+    "category": "monster",
+    "title": "빙결 트롤",
+    "unlock_hint": "북부 요새 함락 위기에서 조우합니다.",
+    "stages": {
+      "1": "두꺼운 얼음 피부를 지닌 북부의 거대 마물.",
+      "2": "마왕군 선봉으로 요새 성벽을 두드린다."
+    }
+  },
+  {
+    "entry_id": "monster_mana_slime",
+    "category": "monster",
+    "title": "마력 슬라임",
+    "unlock_hint": "드워넬의 연금술 실습이나 마력 폭주 지역에서 만납니다.",
+    "stages": {
+      "1": "고농도 마력이 응집되어 변이한 희귀 슬라임.",
+      "2": "정제된 핵은 고급 마력석으로 쓰인다."
+    }
+  },
+  {
+    "entry_id": "monster_abyss_wraith",
+    "category": "monster",
+    "title": "심연의 망령",
+    "unlock_hint": "모르가나의 금단 의식이나 고대 유적에서 조우합니다.",
+    "stages": {
+      "1": "검은 마력에 묶여 안식을 잃은 원혼.",
+      "2": "정신력과 신앙 기반 치유에 취약하다."
+    }
+  },
+  {
+    "entry_id": "monster_demon_commander",
+    "category": "monster",
+    "title": "마왕군 사령관",
+    "unlock_hint": "전선이 열린 후반 전쟁 시기에 등장합니다.",
+    "stages": {
+      "1": "마왕의 군세를 지휘하는 정예 사령관.",
+      "2": "옛 종족 전쟁 당시의 전사들이 뒤틀려 되살아났다는 설이 있다."
+    }
+  },
+  {
+    "entry_id": "item_mana_stone",
+    "category": "item",
+    "title": "마력석",
+    "unlock_hint": "마력 슬라임 토벌이나 연금술 실습에서 획득하세요.",
+    "stages": {
+      "1": "마법 도구와 연구에 널리 쓰이는 기초 마력 광물."
+    }
+  },
+  {
+    "entry_id": "item_ancient_sword",
+    "category": "item",
+    "title": "고대의 검",
+    "unlock_hint": "고대 유적 탐사나 가렌 교관의 시련에서 얻을 수 있습니다.",
+    "stages": {
+      "1": "천공의 낙성 이전의 금속으로 벼려진 희귀 검.",
+      "2": "검은 마력을 베어내는 미세한 공명이 깃들어 있다."
+    }
+  },
+  {
+    "entry_id": "item_healing_potion",
+    "category": "item",
+    "title": "생명 회복약",
+    "unlock_hint": "드워넬의 연금술 사건에서 제작할 수 있습니다.",
+    "stages": {
+      "1": "위급한 상처를 빠르게 아물게 하는 붉은 영약."
+    }
+  },
+  {
+    "entry_id": "item_ice_crystal",
+    "category": "item",
+    "title": "마력빙정",
+    "unlock_hint": "프로스트하임 설원 사건에서 얻을 수 있습니다.",
+    "stages": {
+      "1": "북부 혹한이 빚어낸 푸른 마력 결정."
+    }
+  },
+  {
+    "entry_id": "item_spirit_stone",
+    "category": "item",
+    "title": "정령석",
+    "unlock_hint": "엘드리엔 숲의 정령 사건에서 발견됩니다.",
+    "stages": {
+      "1": "정령의 기운을 머금은 맑은 보석."
+    }
+  },
+  {
+    "entry_id": "item_snow_iron",
+    "category": "item",
+    "title": "설철",
+    "unlock_hint": "북부 요새 방어 보상으로 획득할 수 있습니다.",
+    "stages": {
+      "1": "북부 대장장이들이 다루는 차갑고 단단한 강철."
+    }
+  },
+  {
+    "entry_id": "item_seal_key",
+    "category": "item",
+    "title": "봉인의 열쇠",
+    "unlock_hint": "최후의 결전을 앞둔 준비 사건에서 획득하세요.",
+    "stages": {
+      "1": "마왕의 영역으로 향하는 봉인을 여는 고대의 열쇠."
+    }
+  },
+  {
+    "entry_id": "item_cult_cipher_seal",
+    "category": "item",
+    "title": "검은 성좌의 인장",
+    "unlock_hint": "사막과 북부의 검은 성좌 의식에서 확보하세요.",
+    "stages": {
+      "1": "비밀 결사 검은 성좌의 고위 간부만 지니는 암호 인장."
+    }
+  },
+  {
+    "entry_id": "item_demon_fragment",
+    "category": "item",
+    "title": "마왕의 파편",
+    "unlock_hint": "마왕군 사령관이나 심층 전투에서 발견됩니다.",
+    "stages": {
+      "1": "흩어졌던 심연의 마력이 굳어진 어두운 결정."
+    }
+  },
+  {
+    "entry_id": "item_immortal_herb",
+    "category": "item",
+    "title": "불사의 약초",
+    "unlock_hint": "희귀 약초 발견 사건에서 얻을 수 있습니다.",
+    "stages": {
+      "1": "생명력을 크게 끌어올리는 전설의 영초."
+    }
+  },
+  {
+    "entry_id": "item_dragon_scale",
+    "category": "item",
+    "title": "용의 비늘",
+    "unlock_hint": "심연 와이번과의 조우에서 확보하세요.",
+    "stages": {
+      "1": "웬만한 검과 불꽃을 튕겨내는 희귀 비룡의 비늘."
+    }
+  },
+  {
+    "entry_id": "item_abyss_gem",
+    "category": "item",
+    "title": "심연의 보석",
+    "unlock_hint": "어둠의 유적이나 암시장 사건에서 만날 수 있습니다.",
+    "stages": {
+      "1": "짙은 심연의 마력을 품어 거래 가치가 매우 높은 보석."
+    }
+  },
+  {
+    "entry_id": "item_sacred_chalice",
+    "category": "item",
+    "title": "신성한 성배",
+    "unlock_hint": "이사벨 교수의 신학 탐구나 성역 루트에서 발견됩니다.",
+    "stages": {
+      "1": "오염을 씻어내는 오래된 치유의 성유물."
+    }
+  },
+  {
+    "entry_id": "history_race_war",
+    "category": "history",
+    "title": "종족 전쟁 시대",
+    "unlock_hint": "종족 관련 사건이나 역사 도감 확장에서 발견하세요.",
+    "stages": {
+      "1": "천공의 낙성 직후 인간·엘프·수인이 영토를 두고 다투던 암흑기.",
+      "2": "오해와 상처를 딛고 에르데인 왕국이 세워지며 비로소 휴전이 찾아왔다."
+    }
   }
 ]

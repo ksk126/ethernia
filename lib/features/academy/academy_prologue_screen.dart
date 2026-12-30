@@ -134,6 +134,7 @@ class _AcademyPrologueScreenState extends State<AcademyPrologueScreen> {
         bonusFlag: chosen?.flag,
         accountFlags: account.unlockedStoryFlags,
         codexCount: account.codex.length,
+        totalRuns: account.totalRuns,
       );
       await _saveRepository.saveCurrentCharacter(updated);
 

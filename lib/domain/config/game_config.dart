@@ -10,7 +10,7 @@ class GameConfig {
   static const int startingAge = 15;
 
   /// 왕립 아카데미 졸업 나이 기본 제안값 (추후 기획 확정에 따라 조정 가능).
-  static const int academyEndAge = 18;
+  static const int academyEndAge = 19;
 
   /// 아카데미 기간을 연간 이벤트 루프에 포함하는지 여부.
   static const bool academyIncludedInYearlyLoop = true;

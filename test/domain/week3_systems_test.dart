@@ -42,18 +42,18 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   group('Week 3 content bundles', () {
-    test('loads monsters (14), codex entries (51), and endings (17)', () async {
+    test('loads monsters (21), codex entries (79), and endings (22)', () async {
       final bundle = await ContentRepository().loadInitialContent(
         forceReload: true,
       );
 
-      expect(bundle.monsters.length, 14);
-      expect(bundle.codex.length, 51);
+      expect(bundle.monsters.length, 21);
+      expect(bundle.codex.length, 79);
       expect(
         bundle.codex.map((c) => c.category).toSet(),
         equals(CodexCategory.values.toSet()),
       );
-      expect(bundle.endings.length, 17);
+      expect(bundle.endings.length, 22);
     });
   });
 

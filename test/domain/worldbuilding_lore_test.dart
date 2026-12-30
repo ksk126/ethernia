@@ -107,10 +107,18 @@ void main() {
       );
       final scheduler = EventScheduler(randomProvider: RandomProvider(1));
 
-      final inDemonRoute = _makeChar(activeRoute: 'route_demon_lord');
+      final inDemonRoute = _makeChar(
+        age: 50,
+        gold: 220,
+        activeRoute: 'route_demon_lord',
+      ).copyWith(socialStatus: 6);
       expect(scheduler.isEligible(inDemonRoute, merchantStart), isFalse);
 
-      final failedDemon = _makeChar(failedRoutes: const {'route_demon_lord'});
+      final failedDemon = _makeChar(
+        age: 50,
+        gold: 220,
+        failedRoutes: const {'route_demon_lord'},
+      ).copyWith(socialStatus: 6);
       expect(scheduler.isEligible(failedDemon, demonStart), isFalse);
       expect(scheduler.isEligible(failedDemon, merchantStart), isTrue);
     });
@@ -225,6 +233,179 @@ void main() {
 
       final tips = ReincarnationTips.getTipsForAccount(ended.account);
       expect(tips.any((t) => t.contains('영원한 기록자')), isTrue);
+    });
+  });
+
+  group('Story pacing, no chapter labels, and hard gates', () {
+    test('no event title contains chapter labels or special ending prefix', () async {
+      final events = await ContentRepository().loadEvents();
+      final badPattern = RegExp(r'제\d+장|특수엔딩\.');
+      for (final event in events) {
+        expect(
+          badPattern.hasMatch(event.title),
+          isFalse,
+          reason: 'Unexpected prefix in "${event.title}" (${event.eventId})',
+        );
+      }
+    });
+
+    test('all ending events require age >= 48 and meta endings block first run', () async {
+      final events = await ContentRepository().loadEvents();
+      for (final event in events) {
+        final triggersEnding = event.choices.any(
+          (c) => c.successOutcome.effects.any(
+            (e) => e.type == EventEffectType.endingTrigger,
+          ),
+        );
+        if (triggersEnding) {
+          expect(
+            event.yearMin,
+            greaterThanOrEqualTo(48),
+            reason: '${event.eventId} allows ending too early at ${event.yearMin}',
+          );
+        }
+      }
+
+      final creatorEvent = events.firstWhere(
+        (e) => e.eventId == 'EVT_META_CREATOR_043',
+      );
+      final scheduler = EventScheduler(randomProvider: RandomProvider(1));
+      final richFlags = {
+        'meta_truth_secret_4',
+        'meta_truth_history_4',
+        'meta_truth_region_3',
+        'meta_truth_level_4',
+      };
+      final items = [
+        'ancient_tablet',
+        'world_tree_leaf',
+        'ancient_seal_fragment',
+        'black_crystal',
+      ];
+      final elderHero = _makeChar(age: 60).copyWith(
+        stats: const Stats(
+          strength: 16,
+          vitality: 16,
+          dexterity: 15,
+          intelligence: 18,
+          wisdom: 16,
+        ),
+        inventory: items,
+      );
+
+      // 첫 플레이(totalRuns: 1)에서는 도감·아이템·나이가 다 충족돼도 불가
+      expect(
+        scheduler.isEligible(
+          elderHero,
+          creatorEvent,
+          accountFlags: richFlags,
+          codexCount: 40,
+          totalRuns: 1,
+        ),
+        isFalse,
+      );
+      // 22세에서도 불가
+      expect(
+        scheduler.isEligible(
+          elderHero.copyWith(age: 22),
+          creatorEvent,
+          accountFlags: richFlags,
+          codexCount: 40,
+          totalRuns: 5,
+        ),
+        isFalse,
+      );
+      // 다회차 + 52세 이상 + 모든 조건 달성 시 가능
+      expect(
+        scheduler.isEligible(
+          elderHero,
+          creatorEvent,
+          accountFlags: richFlags,
+          codexCount: 40,
+          totalRuns: 2,
+        ),
+        isTrue,
+      );
+    });
+
+    test('enforces route cooldown and relative stat gain gates', () async {
+      final events = await ContentRepository().loadEvents();
+      final ch3 = events.firstWhere(
+        (e) => e.eventId == 'EVT_MAIN_CH3_DARKNESS_026',
+      );
+      final scheduler = EventScheduler(randomProvider: RandomProvider(1));
+
+      final justStarted = _makeChar(
+        age: 24,
+        activeRoute: 'route_demon_lord',
+      ).copyWith(
+        flags: const {'black_mana_trace'},
+        inventory: const ['black_crystal'],
+        stats: const Stats(
+          strength: 14,
+          vitality: 14,
+          dexterity: 14,
+          intelligence: 14,
+          wisdom: 14,
+        ),
+        routeLastStepAge: const {'route_demon_lord': 22},
+      );
+      // 쿨다운(4년) 미충족 시 바로 다음/2년 뒤에는 불가
+      expect(scheduler.isEligible(justStarted, ch3), isFalse);
+      // 쿨다운 충족 시 가능
+      expect(scheduler.isEligible(justStarted.copyWith(age: 26), ch3), isTrue);
+
+      // 상대 +N 능력치 조건 직접 검증
+      final gainEvent = EventDefinition(
+        eventId: 'EVT_GAIN_TEST',
+        title: '성장 관문 테스트',
+        description: '테스트',
+        category: EventCategory.special,
+        yearMin: 20,
+        yearMax: 60,
+        conditions: EventConditions(
+          minRouteStatGains: const {StatType.strength: 2.0},
+        ),
+        weight: 10,
+        deferrable: false,
+        specialRouteId: 'route_test',
+        choices: const [],
+        chronicleText: '',
+      );
+      final baseChar = _makeChar(age: 25, activeRoute: 'route_test').copyWith(
+        routeBaselineStats: const {
+          'route_test': Stats(
+            strength: 10,
+            vitality: 10,
+            dexterity: 10,
+            intelligence: 10,
+            wisdom: 10,
+          ),
+        },
+        stats: const Stats(
+          strength: 11.5,
+          vitality: 10,
+          dexterity: 10,
+          intelligence: 10,
+          wisdom: 10,
+        ),
+      );
+      expect(scheduler.isEligible(baseChar, gainEvent), isFalse);
+      expect(
+        scheduler.isEligible(
+          baseChar.copyWith(
+            stats: const Stats(
+              strength: 12.0,
+              vitality: 10,
+              dexterity: 10,
+              intelligence: 10,
+              wisdom: 10,
+            ),
+          ),
+          gainEvent,
+        ),
+        isTrue,
+      );
     });
   });
 }

@@ -302,6 +302,7 @@ class _YearlyProgressScreenState extends State<YearlyProgressScreen> {
         eventPool: content.events,
         accountFlags: account.unlockedStoryFlags,
         codexCount: account.codex.length,
+        totalRuns: account.totalRuns,
       );
 
       if (result.naturalDeathOccurred) {
@@ -851,6 +852,9 @@ class _CharacterSummaryBanner extends StatelessWidget {
       'route_sword_saint' => '검성의 전설',
       'route_sanctuary' => '성역의 주인',
       'route_explorer' => '대륙 최고의 탐험가',
+      'route_shadow_lord' => '그림자 군주',
+      'route_noble_lord' => '영주의 탄생',
+      'route_archmage' => '대마법사의 탄생',
       _ => routeId,
     };
   }
