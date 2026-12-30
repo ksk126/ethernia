@@ -141,6 +141,71 @@ enum AcademyTerm {
   }
 }
 
+/// 학기 성적표 기록 (방학 진입 시 중간·기말 + 직업 주/보조 능력치 기반 산출).
+class SemesterReportCard {
+  const SemesterReportCard({
+    required this.reportKey,
+    required this.academyYear,
+    required this.termLabel,
+    required this.midScore,
+    required this.finalExamScore,
+    required this.statScore,
+    required this.totalScore,
+    required this.grade,
+    required this.goldDelta,
+    required this.passionDelta,
+    required this.socialDelta,
+    required this.comment,
+  });
+
+  factory SemesterReportCard.fromJson(Map<String, dynamic> json) {
+    return SemesterReportCard(
+      reportKey: json['reportKey'] as String,
+      academyYear: json['academyYear'] as int,
+      termLabel: json['termLabel'] as String,
+      midScore: json['midScore'] as int,
+      finalExamScore: json['finalExamScore'] as int,
+      statScore: json['statScore'] as int,
+      totalScore: (json['totalScore'] as num).toDouble(),
+      grade: json['grade'] as String,
+      goldDelta: json['goldDelta'] as int? ?? 0,
+      passionDelta: json['passionDelta'] as int? ?? 0,
+      socialDelta: json['socialDelta'] as int? ?? 0,
+      comment: json['comment'] as String? ?? '',
+    );
+  }
+
+  final String reportKey;
+  final int academyYear;
+  final String termLabel;
+  final int midScore;
+  final int finalExamScore;
+  final int statScore;
+  final double totalScore;
+  final String grade;
+  final int goldDelta;
+  final int passionDelta;
+  final int socialDelta;
+  final String comment;
+
+  Map<String, dynamic> toJson() {
+    return {
+      'reportKey': reportKey,
+      'academyYear': academyYear,
+      'termLabel': termLabel,
+      'midScore': midScore,
+      'finalExamScore': finalExamScore,
+      'statScore': statScore,
+      'totalScore': totalScore,
+      'grade': grade,
+      'goldDelta': goldDelta,
+      'passionDelta': passionDelta,
+      'socialDelta': socialDelta,
+      'comment': comment,
+    };
+  }
+}
+
 /// 캐릭터 개인 데이터 모델 (구상안 3.2, 15.4).
 ///
 /// 계정 메타 데이터(`AccountProgress`)와 엄격히 분리해 저장한다.
@@ -185,6 +250,15 @@ class Character {
     this.promotionTargetStatValue,
     this.lastSeasonBanner,
     List<String> triggeredSeasonEventKeys = const [],
+    this.passion = GameConfig.initialPassion,
+    Map<String, int> examScores = const {},
+    List<SemesterReportCard> reportCards = const [],
+    List<String> shownReportTermKeys = const [],
+    Set<String> burnedOutExamKeys = const {},
+    Map<String, int> academyStorySteps = const {},
+    Map<String, int> academyStoryLastDay = const {},
+    Set<String> academyTitles = const {},
+    this.graduationCeremonyDone = false,
   }) : mainStats = _validateMainStats(mainStats),
        traitIds = List.unmodifiable(traitIds),
        inventory = List.unmodifiable(inventory),
@@ -198,7 +272,14 @@ class Character {
        routeLastStepAge = Map.unmodifiable(routeLastStepAge),
        routeBaselineStats = Map.unmodifiable(routeBaselineStats),
        timetableCourseIds = List.unmodifiable(timetableCourseIds),
-       triggeredSeasonEventKeys = List.unmodifiable(triggeredSeasonEventKeys);
+       triggeredSeasonEventKeys = List.unmodifiable(triggeredSeasonEventKeys),
+       examScores = Map.unmodifiable(examScores),
+       reportCards = List.unmodifiable(reportCards),
+       shownReportTermKeys = List.unmodifiable(shownReportTermKeys),
+       burnedOutExamKeys = Set.unmodifiable(burnedOutExamKeys),
+       academyStorySteps = Map.unmodifiable(academyStorySteps),
+       academyStoryLastDay = Map.unmodifiable(academyStoryLastDay),
+       academyTitles = Set.unmodifiable(academyTitles);
 
   factory Character.fromJson(Map<String, dynamic> json) {
     final rawMainStats = json['mainStats'] as List<dynamic>? ?? const [];
@@ -222,6 +303,20 @@ class Character {
         json['timetableCourseIds'] as List<dynamic>? ?? const [];
     final rawSeasonKeys =
         json['triggeredSeasonEventKeys'] as List<dynamic>? ?? const [];
+    final rawExamScores =
+        json['examScores'] as Map<String, dynamic>? ?? const {};
+    final rawReportCards =
+        json['reportCards'] as List<dynamic>? ?? const [];
+    final rawShownReports =
+        json['shownReportTermKeys'] as List<dynamic>? ?? const [];
+    final rawBurnedExams =
+        json['burnedOutExamKeys'] as List<dynamic>? ?? const [];
+    final rawAcademySteps =
+        json['academyStorySteps'] as Map<String, dynamic>? ?? const {};
+    final rawAcademyLastDay =
+        json['academyStoryLastDay'] as Map<String, dynamic>? ?? const {};
+    final rawAcademyTitles =
+        json['academyTitles'] as List<dynamic>? ?? const [];
 
     return Character(
       id: json['id'] as String,
@@ -286,6 +381,29 @@ class Character {
       lastSeasonBanner: json['lastSeasonBanner'] as String?,
       triggeredSeasonEventKeys:
           rawSeasonKeys.map((e) => e.toString()).toList(),
+      passion: (json['passion'] as int? ?? GameConfig.initialPassion).clamp(
+        GameConfig.minPassion,
+        GameConfig.maxPassion,
+      ),
+      examScores: rawExamScores.map(
+        (key, value) => MapEntry(key, (value as num).toInt()),
+      ),
+      reportCards: rawReportCards
+          .map(
+            (e) => SemesterReportCard.fromJson(e as Map<String, dynamic>),
+          )
+          .toList(),
+      shownReportTermKeys:
+          rawShownReports.map((e) => e.toString()).toList(),
+      burnedOutExamKeys: rawBurnedExams.map((e) => e.toString()).toSet(),
+      academyStorySteps: rawAcademySteps.map(
+        (key, value) => MapEntry(key, (value as num).toInt()),
+      ),
+      academyStoryLastDay: rawAcademyLastDay.map(
+        (key, value) => MapEntry(key, (value as num).toInt()),
+      ),
+      academyTitles: rawAcademyTitles.map((e) => e.toString()).toSet(),
+      graduationCeremonyDone: json['graduationCeremonyDone'] as bool? ?? false,
       createdAt: DateTime.parse(json['createdAt'] as String),
     );
   }
@@ -347,6 +465,21 @@ class Character {
   /// 새 학년 전환 안내 및 이미 발생한 계절 행사 키 목록.
   final String? lastSeasonBanner;
   final List<String> triggeredSeasonEventKeys;
+
+  /// 열정 수치 (0~100). 20 이하로 떨어지면 번아웃으로 한 달(30일)을 잃는다.
+  final int passion;
+
+  /// 중간·기말고사 점수, 학기 성적표 기록, 번아웃 결시 키.
+  final Map<String, int> examScores;
+  final List<SemesterReportCard> reportCards;
+  final List<String> shownReportTermKeys;
+  final Set<String> burnedOutExamKeys;
+
+  /// 아카데미 장기 스토리별 진행 단계·직전 완료 일수·획득한 졸업 칭호 목록.
+  final Map<String, int> academyStorySteps;
+  final Map<String, int> academyStoryLastDay;
+  final Set<String> academyTitles;
+  final bool graduationCeremonyDone;
   final DateTime createdAt;
 
   String get formattedDate => '$month월 $day일';
@@ -437,6 +570,15 @@ class Character {
     String? lastSeasonBanner,
     bool clearLastSeasonBanner = false,
     List<String>? triggeredSeasonEventKeys,
+    int? passion,
+    Map<String, int>? examScores,
+    List<SemesterReportCard>? reportCards,
+    List<String>? shownReportTermKeys,
+    Set<String>? burnedOutExamKeys,
+    Map<String, int>? academyStorySteps,
+    Map<String, int>? academyStoryLastDay,
+    Set<String>? academyTitles,
+    bool? graduationCeremonyDone,
   }) {
     return Character(
       id: id,
@@ -489,6 +631,16 @@ class Character {
           : (lastSeasonBanner ?? this.lastSeasonBanner),
       triggeredSeasonEventKeys:
           triggeredSeasonEventKeys ?? this.triggeredSeasonEventKeys,
+      passion: passion ?? this.passion,
+      examScores: examScores ?? this.examScores,
+      reportCards: reportCards ?? this.reportCards,
+      shownReportTermKeys: shownReportTermKeys ?? this.shownReportTermKeys,
+      burnedOutExamKeys: burnedOutExamKeys ?? this.burnedOutExamKeys,
+      academyStorySteps: academyStorySteps ?? this.academyStorySteps,
+      academyStoryLastDay: academyStoryLastDay ?? this.academyStoryLastDay,
+      academyTitles: academyTitles ?? this.academyTitles,
+      graduationCeremonyDone:
+          graduationCeremonyDone ?? this.graduationCeremonyDone,
       createdAt: createdAt,
     );
   }
@@ -534,6 +686,15 @@ class Character {
       'promotionTargetStatValue': promotionTargetStatValue,
       'lastSeasonBanner': lastSeasonBanner,
       'triggeredSeasonEventKeys': triggeredSeasonEventKeys,
+      'passion': passion,
+      'examScores': examScores,
+      'reportCards': reportCards.map((c) => c.toJson()).toList(),
+      'shownReportTermKeys': shownReportTermKeys,
+      'burnedOutExamKeys': burnedOutExamKeys.toList(),
+      'academyStorySteps': academyStorySteps,
+      'academyStoryLastDay': academyStoryLastDay,
+      'academyTitles': academyTitles.toList(),
+      'graduationCeremonyDone': graduationCeremonyDone,
       'createdAt': createdAt.toUtc().toIso8601String(),
     };
   }

@@ -80,10 +80,32 @@ class YearlyProgressionService {
 
     var updated = character.copyWith(flags: flags, chronicle: chronicle);
 
+    // 입학 첫 해(15세)에 입학 시험은 무조건 필수 고정 배정한다.
+    final pinnedStates = <CharacterEventState>[];
+    final hasEntranceExam = updated.eventStates.any(
+      (s) => s.eventId == 'EVT_ACADEMY_ENTRANCE_EXAM_059',
+    );
+    if (!hasEntranceExam) {
+      final hasExamDef = eventPool.any(
+        (e) => e.eventId == 'EVT_ACADEMY_ENTRANCE_EXAM_059',
+      );
+      if (hasExamDef) {
+        pinnedStates.add(
+          CharacterEventState(
+            eventId: 'EVT_ACADEMY_ENTRANCE_EXAM_059',
+            status: EventStatus.requiredPending,
+            appearedAtAge: GameConfig.startingAge,
+          ),
+        );
+      }
+    }
+
     // 입학 첫 해(15세)의 연간 이벤트가 아직 없으면 즉시 배정한다.
     if (updated.currentYearEvents.isEmpty) {
       final schedule = _scheduler.selectEventsForYear(
-        character: updated,
+        character: updated.copyWith(
+          eventStates: [...updated.eventStates, ...pinnedStates],
+        ),
         eventPool: eventPool,
         accountFlags: accountFlags,
         codexCount: codexCount,
@@ -97,8 +119,12 @@ class YearlyProgressionService {
       final remainingFollowUps = List<String>.from(updated.pendingFollowUpIds)
         ..removeWhere(schedule.consumedFollowUpIds.contains);
       updated = updated.copyWith(
-        eventStates: [...updated.eventStates, ...newStates],
+        eventStates: [...updated.eventStates, ...pinnedStates, ...newStates],
         pendingFollowUpIds: remainingFollowUps,
+      );
+    } else if (pinnedStates.isNotEmpty) {
+      updated = updated.copyWith(
+        eventStates: [...updated.eventStates, ...pinnedStates],
       );
     }
 

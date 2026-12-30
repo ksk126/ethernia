@@ -139,6 +139,7 @@ enum EventEffectType {
   statDelta('stat_delta'),
   goldDelta('gold_delta'),
   socialStatusDelta('social_status_delta'),
+  passionDelta('passion_delta'),
   itemAdd('item_add'),
   relationshipChange('relationship_change'),
   flagSet('flag_set'),
@@ -229,6 +230,8 @@ class ConditionalOutcome {
     Map<StatType, double> maxStats = const {},
     Map<String, int> minRelationships = const {},
     Map<String, int> maxRelationships = const {},
+    this.minSocialStatus,
+    this.maxSocialStatus,
     List<String> requiredFlags = const [],
     List<String> excludedFlags = const [],
   }) : minStats = Map.unmodifiable(minStats),
@@ -262,6 +265,8 @@ class ConditionalOutcome {
       maxRelationships: rawMaxRels.map(
         (k, v) => MapEntry(k, (v as num).toInt()),
       ),
+      minSocialStatus: (json['min_social_status'] as num?)?.toInt(),
+      maxSocialStatus: (json['max_social_status'] as num?)?.toInt(),
       requiredFlags: _stringList(json['required_flags']),
       excludedFlags: _stringList(json['excluded_flags']),
     );
@@ -273,6 +278,8 @@ class ConditionalOutcome {
   final Map<StatType, double> maxStats;
   final Map<String, int> minRelationships;
   final Map<String, int> maxRelationships;
+  final int? minSocialStatus;
+  final int? maxSocialStatus;
   final List<String> requiredFlags;
   final List<String> excludedFlags;
 
@@ -288,6 +295,12 @@ class ConditionalOutcome {
     }
     for (final entry in maxRelationships.entries) {
       if ((character.relationships[entry.key] ?? 0) > entry.value) return false;
+    }
+    if (minSocialStatus != null && character.socialStatus < minSocialStatus!) {
+      return false;
+    }
+    if (maxSocialStatus != null && character.socialStatus > maxSocialStatus!) {
+      return false;
     }
     if (!requiredFlags.every(character.flags.contains)) return false;
     if (excludedFlags.any(character.flags.contains)) return false;

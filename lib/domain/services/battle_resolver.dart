@@ -195,6 +195,17 @@ class BattleResolver {
       };
     }
 
+    if (character.academyTitles.contains('title_promising_warrior') ||
+        character.academyTitles.contains('title_promising_mage') ||
+        character.academyTitles.contains('title_promising_engineer') ||
+        character.academyTitles.contains('title_promising_cleric')) {
+      promoAtkBonus += 0.08;
+      promoDefBonus += 0.06;
+    }
+    if (character.academyTitles.contains('title_promising_explorer')) {
+      promoDefBonus += 0.05;
+    }
+
     var playerAtk =
         offensiveStat *
             (GameConfig.baseAtkMultiplier +

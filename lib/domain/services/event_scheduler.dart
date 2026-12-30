@@ -164,7 +164,11 @@ class EventScheduler {
     int totalRuns = 1,
     int? overrideCount,
   }) {
-    final targetCount = (overrideCount ?? rollAnnualEventCount()).clamp(1, 3);
+    final targetCount = (overrideCount ??
+            (character.academyPhase == AcademyPhase.enrolled
+                ? (rollAnnualEventCount() < 2 ? 2 : 3)
+                : rollAnnualEventCount()))
+        .clamp(1, 3);
     final selected = <EventDefinition>[];
     final consumedFollowUps = <String>[];
 

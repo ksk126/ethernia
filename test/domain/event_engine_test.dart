@@ -45,13 +45,13 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   group('Events content', () {
-    test('loads 84 valid MVP events with unique IDs', () async {
+    test('loads 90 valid MVP events with unique IDs', () async {
       final repo = ContentRepository();
       final events = await repo.loadEvents();
 
-      expect(events.length, 84);
+      expect(events.length, 90);
       final ids = events.map((e) => e.eventId).toSet();
-      expect(ids.length, 84);
+      expect(ids.length, 90);
       for (final event in events) {
         expect(event.choices, isNotEmpty);
       }
@@ -163,7 +163,14 @@ void main() {
 
       expect(updated.isAcademyPrologueFinished, isTrue);
       expect(updated.flags, contains(GameConfig.academyPrologueSkippedFlag));
-      expect(updated.currentYearEvents.length, 1);
+      // 15세 필수 입학 시험 1건 + 배정 이벤트 1건
+      expect(
+        updated.currentYearEvents.any(
+          (e) => e.eventId == 'EVT_ACADEMY_ENTRANCE_EXAM_059',
+        ),
+        isTrue,
+      );
+      expect(updated.currentYearEvents.length, 2);
       expect(updated.chronicle, isNotEmpty);
     });
 

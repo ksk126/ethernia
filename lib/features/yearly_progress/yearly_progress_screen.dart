@@ -11,6 +11,7 @@ import '../../domain/models/event_definition.dart';
 import '../../domain/models/monster.dart';
 import '../../domain/models/stats.dart';
 import '../../domain/services/academy_service.dart';
+import '../../domain/services/academy_story_service.dart';
 import '../../domain/services/aging_service.dart';
 import '../../domain/services/battle_resolver.dart';
 import '../../domain/services/codex_service.dart';
@@ -55,6 +56,7 @@ class _YearlyProgressScreenState extends State<YearlyProgressScreen> {
   static const ReincarnationShopService _shopService =
       ReincarnationShopService();
   static const AcademyService _academyService = AcademyService();
+  static const AcademyStoryService _academyStoryService = AcademyStoryService();
   static const JobAdvancementService _promotionService =
       JobAdvancementService();
 
@@ -474,6 +476,7 @@ class _YearlyProgressScreenState extends State<YearlyProgressScreen> {
               durationDays: 4,
               primaryStat: chosenBreak.focusStat,
               successChance: 0.65,
+              passionDelta: -GameConfig.passionCostPerCourse,
               codexHintId: chosenBreak.codexTargetId,
               codexHintCategory: chosenBreak.codexTargetCategory,
               goldRewardOnSuccess: chosenBreak.goldBonus,
@@ -484,44 +487,323 @@ class _YearlyProgressScreenState extends State<YearlyProgressScreen> {
         options.addAll(
           _weeklyService.buildCourseOptions(character, _academyService),
         );
+        // 수업 외 사교·동아리·아르바이트·휴식 교내 일상 활동 추가
+        options.addAll(_weeklyService.buildCampusOptions(character));
+      }
+      // 해금 조건을 충족한 아카데미 스토리 단계를 이번 주 일정 선택지에 통합한다.
+      // (별도 무료 버튼 대신 시간과 열정을 소모해 수업·사교·휴식과 경쟁)
+      for (final entry in _academyStoryService.availableStagesFor(character)) {
+        options.add(
+          WeeklyActivityOption(
+            id: 'acad_story_${entry.track.id}_${entry.stageIndex}',
+            title: '${entry.track.title} — ${entry.stage.title}',
+            description:
+                '[${entry.track.category.label} · 칭호: ${entry.track.grantTitleName}] ${entry.track.effectSummary}',
+            type: WeeklyActivityType.academyStory,
+            durationDays: entry.stage.durationDays,
+            passionDelta: -entry.stage.passionCost,
+            linkedStoryTrackId: entry.track.id,
+            linkedStoryStageIndex: entry.stageIndex,
+          ),
+        );
       }
     } else {
       // 2. 졸업 후(및 전직 진행 중): 성장 활동 (선택 시 일상 이벤트 배타)
       options.addAll(WeeklySimulationService.standardGrowthActivities);
     }
 
-    // 3. 미완료 이벤트 (장기 7일 / 일상 3일)
-    final pendingStates = [
-      ...character.deferredEvents,
-      ...character.currentYearEvents.where((e) => e.isPending),
-    ];
-    final seenEventIds = <String>{};
-    for (final state in pendingStates) {
-      if (!seenEventIds.add(state.eventId)) continue;
-      final def = content.findEvent(state.eventId);
-      if (def == null) continue;
-      final isLong =
-          def.category == EventCategory.adventure ||
-          def.category == EventCategory.special ||
-          def.category == EventCategory.crisis;
-      options.add(
-        WeeklyActivityOption(
-          id: 'evt_${def.eventId}',
-          title: def.title,
-          description: isLong
-              ? '[장기 7일 · 단독 선택] ${def.description}'
-              : '[3일] ${def.description}',
-          type: isLong
-              ? WeeklyActivityType.longEvent
-              : WeeklyActivityType.daily,
-          durationDays: isLong ? GameConfig.daysPerWeek : 3,
-          linkedEventId: def.eventId,
-          isRequired: state.status == EventStatus.requiredPending,
+    // 올해의 이벤트 목록(필수/이월/일반)은 별도 상단·하단 메뉴에서 직접 선택하므로
+    // 이번 주 일정 선택에 중복 노출하지 않는다.
+    return options;
+  }
+
+  Future<void> _openAcademyStoryStage(
+    AcademyStoryTrack track,
+    int stageIndex,
+    AcademyStoryStage stage,
+  ) async {
+    final character = _character;
+    final content = _content;
+    if (character == null || content == null) return;
+
+    final chosen = await showDialog<AcademyStoryChoice>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        backgroundColor: const Color(0xFF191C2B),
+        title: Text('${track.category.label} · ${stage.title}'),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                '${track.title}\n\n${stage.description}',
+                style: const TextStyle(
+                  color: Color(0xFFD4C9B5),
+                  fontSize: 13,
+                  height: 1.5,
+                ),
+              ),
+              const SizedBox(height: 14),
+              ...stage.choices.map(
+                (choice) => Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: SizedBox(
+                    width: double.infinity,
+                    child: OutlinedButton(
+                      onPressed: () => Navigator.of(dialogContext).pop(choice),
+                      style: OutlinedButton.styleFrom(
+                        alignment: Alignment.centerLeft,
+                        side: const BorderSide(color: Color(0xFFB99B61)),
+                        foregroundColor: const Color(0xFFE8DCC3),
+                      ),
+                      child: Text(choice.label),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
         ),
-      );
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            child: const Text('닫기'),
+          ),
+        ],
+      ),
+    );
+    if (chosen == null || !mounted) return;
+
+    var stats = character.stats;
+    for (final entry in chosen.statDeltas.entries) {
+      stats = stats.addDelta(entry.key, entry.value);
+    }
+    final relationships = Map<String, int>.from(character.relationships);
+    if (chosen.relationshipTarget != null) {
+      var delta = chosen.relationshipDelta;
+      if (delta > 0 &&
+          character.academyTitles.contains('title_popular_student')) {
+        delta += 1;
+      }
+      relationships[chosen.relationshipTarget!] =
+          (relationships[chosen.relationshipTarget!] ?? 0) + delta;
     }
 
-    return options;
+    final steps = Map<String, int>.from(character.academyStorySteps);
+    final nextStep = stageIndex + 1;
+    steps[track.id] = nextStep;
+    final lastDays = Map<String, int>.from(character.academyStoryLastDay)
+      ..[track.id] = character.totalDaysElapsed;
+    final titles = Set<String>.from(character.academyTitles);
+    final flags = Set<String>.from(character.flags);
+    String? titleEarnedNotice;
+    if (nextStep >= track.stages.length &&
+        titles.add(track.grantTitleId)) {
+      flags.add('academy_${track.grantTitleId}');
+      titleEarnedNotice =
+          ' · 졸업 칭호 [${track.grantTitleName}] 획득!';
+    }
+
+    var account = await _saveRepository.loadAccountProgress();
+    var codexEarned = 0;
+    if (chosen.codexId != null && chosen.codexCategory != null) {
+      final def = content.findCodexDefinition(chosen.codexId!);
+      final outcome = _codexService.unlockOrAdvanceWithReward(
+        account: account,
+        entryId: chosen.codexId!,
+        category: CodexCategory.fromId(chosen.codexCategory!),
+        discoverer: character,
+        historyNote: '${character.age}세 아카데미 스토리 [${stage.title}]',
+        advanceIfUnlocked: true,
+        definition: def,
+      );
+      account = outcome.account;
+      codexEarned = outcome.currencyEarned;
+    }
+
+    final updated = character.copyWith(
+      stats: stats,
+      gold: (character.gold + chosen.goldDelta).clamp(0, 999999),
+      socialStatus: character.socialStatus + chosen.socialDelta,
+      passion: (character.passion + chosen.passionDelta).clamp(
+        GameConfig.minPassion,
+        GameConfig.maxPassion,
+      ),
+      relationships: relationships,
+      academyStorySteps: steps,
+      academyStoryLastDay: lastDays,
+      academyTitles: titles,
+      flags: flags,
+      codexCurrencyEarned: character.codexCurrencyEarned + codexEarned,
+    );
+    await _saveRepository.saveCurrentCharacter(updated);
+    await _saveRepository.saveAccountProgress(account);
+    if (!mounted) return;
+    setState(() {
+      _character = updated;
+      _account = account;
+    });
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          '${chosen.resultText}${titleEarnedNotice ?? ''}'
+          '${codexEarned > 0 ? ' (도감 완성 +$codexEarned)' : ''}',
+        ),
+      ),
+    );
+  }
+
+  Future<void> _openGraduationCeremony() async {
+    final character = _character;
+    if (character == null) return;
+    final eval = _academyStoryService.evaluateGraduation(character);
+
+    final selectedCareer = await showDialog<String>(
+      context: context,
+      barrierDismissible: false,
+      builder: (dialogContext) => AlertDialog(
+        backgroundColor: const Color(0xFF191C2B),
+        title: const Text(
+          '에테르니아 왕립 아카데미 졸업식',
+          style: TextStyle(
+            color: Color(0xFFB99B61),
+            fontWeight: FontWeight.bold,
+          ),
+        ),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                '최종 학업 순위: ${eval.academicRank} (평균 ${eval.averageScore.toStringAsFixed(1)}점)',
+                style: const TextStyle(
+                  color: Color(0xFFE8DCC3),
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+              const SizedBox(height: 8),
+              if (eval.titles.isEmpty)
+                const Text(
+                  '보유 졸업 칭호: 없음',
+                  style: TextStyle(color: Color(0xFFB9B2A5), fontSize: 12),
+                )
+              else ...[
+                Text(
+                  '획득한 졸업 칭호 (${eval.titles.length}개)',
+                  style: const TextStyle(
+                    color: Color(0xFF8CC59A),
+                    fontWeight: FontWeight.bold,
+                    fontSize: 13,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                ...eval.titles.map(
+                  (t) => Padding(
+                    padding: const EdgeInsets.only(bottom: 3),
+                    child: Text(
+                      '• [${t.name}] ${t.effectSummary}',
+                      style: const TextStyle(
+                        color: Color(0xFFD4C9B5),
+                        fontSize: 12,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+              const SizedBox(height: 10),
+              Text(
+                eval.farewellText,
+                style: const TextStyle(
+                  color: Color(0xFFB9B2A5),
+                  fontSize: 12,
+                  height: 1.4,
+                ),
+              ),
+              const SizedBox(height: 12),
+              const Text(
+                '첫 번째 진로를 선택하세요',
+                style: TextStyle(
+                  color: Color(0xFFE8DCC3),
+                  fontWeight: FontWeight.bold,
+                  fontSize: 13,
+                ),
+              ),
+              const SizedBox(height: 8),
+              for (final career in const [
+                ('royal', '왕실 · 기관 추천 입문 (지위 +1)'),
+                ('guild', '모험가 길드 활동 시작 (골드 +30G)'),
+                ('merchant', '상단 · 사교계 진출 (열정 +10 · 골드 +20G)'),
+                ('free', '자유로운 방랑과 수련 (전 능력치 +0.3)'),
+              ])
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 6),
+                  child: SizedBox(
+                    width: double.infinity,
+                    child: OutlinedButton(
+                      onPressed: () =>
+                          Navigator.of(dialogContext).pop(career.$1),
+                      style: OutlinedButton.styleFrom(
+                        alignment: Alignment.centerLeft,
+                        side: const BorderSide(color: Color(0xFFB99B61)),
+                        foregroundColor: const Color(0xFFE8DCC3),
+                      ),
+                      child: Text(career.$2, style: const TextStyle(fontSize: 12)),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+    if (selectedCareer == null || !mounted) return;
+
+    final newTitles = {
+      ...character.academyTitles,
+      ...eval.titles.map((t) => t.id),
+    };
+    var stats = character.stats;
+    var gold = character.gold + eval.valedictorianBonusGold;
+    var social = character.socialStatus + eval.valedictorianBonusSocial;
+    var passion = character.passion;
+    final flags = Set<String>.from(character.flags)
+      ..add('career_$selectedCareer')
+      ..addAll(newTitles.map((id) => 'academy_$id'));
+
+    switch (selectedCareer) {
+      case 'royal':
+        social += 1;
+      case 'guild':
+        gold += 30;
+      case 'merchant':
+        gold += 20;
+        passion = (passion + 10).clamp(
+          GameConfig.minPassion,
+          GameConfig.maxPassion,
+        );
+      case 'free':
+        for (final s in StatType.values) {
+          stats = stats.addDelta(s, 0.3);
+        }
+    }
+
+    final updated = character.copyWith(
+      stats: stats,
+      gold: gold,
+      socialStatus: social,
+      passion: passion,
+      academyTitles: newTitles,
+      flags: flags,
+      isAcademyTopGraduate:
+          character.isAcademyTopGraduate ||
+          newTitles.contains('title_valedictorian'),
+      graduationCeremonyDone: true,
+    );
+    await _saveRepository.saveCurrentCharacter(updated);
+    if (!mounted) return;
+    setState(() => _character = updated);
   }
 
   void _toggleWeeklyActivity(WeeklyActivityOption option) {
@@ -777,6 +1059,7 @@ class _YearlyProgressScreenState extends State<YearlyProgressScreen> {
     var stats = character.stats;
     var gold = character.gold;
     var social = character.socialStatus;
+    var passion = character.passion;
     final inventory = List<String>.from(character.inventory);
     var account = await _saveRepository.loadAccountProgress();
     var earnedCodexCurrency = 0;
@@ -787,6 +1070,11 @@ class _YearlyProgressScreenState extends State<YearlyProgressScreen> {
         stats = stats.addDelta(entry.key, entry.value);
       }
       gold = (gold + step.goldDelta).clamp(0, 999999);
+      social += step.socialDelta;
+      passion = (passion + step.passionDelta).clamp(
+        GameConfig.minPassion,
+        GameConfig.maxPassion,
+      );
       if (step.codexHintId != null && step.codexHintCategory != null) {
         final def = content.findCodexDefinition(step.codexHintId!);
         final outcome = _codexService.unlockOrAdvanceWithReward(
@@ -814,6 +1102,10 @@ class _YearlyProgressScreenState extends State<YearlyProgressScreen> {
       }
       gold = (gold + mc.goldDelta).clamp(0, 999999);
       social += mc.socialDelta;
+      passion = (passion + mc.passionDelta).clamp(
+        GameConfig.minPassion,
+        GameConfig.maxPassion,
+      );
       if (mc.itemAdd != null) {
         inventory.add(mc.itemAdd!);
       }
@@ -826,12 +1118,32 @@ class _YearlyProgressScreenState extends State<YearlyProgressScreen> {
       stats: stats,
       gold: gold,
       socialStatus: social,
+      passion: passion,
       inventory: inventory,
       codexCurrencyEarned: character.codexCurrencyEarned + earnedCodexCurrency,
       clearLastSeasonBanner: !plan.enteredMarchNewYear,
     );
 
-    if (plan.crossedYearBoundary) {
+    var crossedYear = plan.crossedYearBoundary;
+    var enteredMarch = plan.enteredMarchNewYear;
+    String? burnoutNotice;
+
+    // 번아웃(열정 20 이하) 발동 시 한 달(30일)을 통째로 날리고 시험 결시 처리!
+    if (updated.passion <= GameConfig.burnoutPassionThreshold) {
+      final penalty = _weeklyService.applyBurnoutPenalty(updated);
+      updated = penalty.character;
+      crossedYear = crossedYear || penalty.crossedYearBoundary;
+      enteredMarch = enteredMarch || penalty.enteredMarchNewYear;
+      final examLine = penalty.failedExamTitles.isEmpty
+          ? ''
+          : '\n결시로 망친 시험: ${penalty.failedExamTitles.join(', ')}';
+      burnoutNotice =
+          '열정이 ${GameConfig.burnoutPassionThreshold} 이하로 떨어져 번아웃에 빠졌습니다!\n'
+          '아무것도 하지 못한 채 한 달(30일)을 통째로 흘려보냈습니다.$examLine\n'
+          '(휴식 후 열정이 ${GameConfig.burnoutRecoveredPassion}로 회복되었습니다.)';
+    }
+
+    if (crossedYear) {
       // 연도 전환 시 아카데미 졸업 판정, 노화 및 자연사 판정, 새 이벤트 추첨 수행
       var academyPhase = updated.academyPhase;
       var isTopGrad = updated.isAcademyTopGraduate;
@@ -899,8 +1211,7 @@ class _YearlyProgressScreenState extends State<YearlyProgressScreen> {
       );
     }
 
-    if (plan.enteredMarchNewYear &&
-        updated.academyPhase == AcademyPhase.enrolled) {
+    if (enteredMarch && updated.academyPhase == AcademyPhase.enrolled) {
       updated = updated.copyWith(
         lastSeasonBanner: _academyService.newSchoolYearBanner(
           updated.academyYear,
@@ -919,9 +1230,52 @@ class _YearlyProgressScreenState extends State<YearlyProgressScreen> {
       _selectedActivities.clear();
     });
 
-    if (codexNotes.isNotEmpty) {
+    if (burnoutNotice != null && mounted) {
+      await showDialog<void>(
+        context: context,
+        barrierDismissible: false,
+        builder: (dialogContext) => AlertDialog(
+          backgroundColor: const Color(0xFF28171B),
+          title: const Text(
+            '번아웃 발생! (한 달 손실)',
+            style: TextStyle(color: Color(0xFFFF8787)),
+          ),
+          content: Text(
+            burnoutNotice!,
+            style: const TextStyle(color: Color(0xFFE8DCC3), height: 1.5),
+          ),
+          actions: [
+            FilledButton(
+              onPressed: () => Navigator.of(dialogContext).pop(),
+              style: FilledButton.styleFrom(
+                backgroundColor: const Color(0xFFD97757),
+                foregroundColor: const Color(0xFF10121B),
+              ),
+              child: const Text('확인'),
+            ),
+          ],
+        ),
+      );
+    }
+
+    if (codexNotes.isNotEmpty && mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(codexNotes.join(' · '))),
+      );
+    }
+
+    // 이번 주 일정에 포함했던 아카데미 스토리 단계가 있다면 타임라인 종료 후 진행
+    for (final storyRef in plan.linkedAcademyStories) {
+      if (!mounted || _character == null) return;
+      final found = _academyStoryService.findStage(
+        storyRef.trackId,
+        storyRef.stageIndex,
+      );
+      if (found == null) continue;
+      await _openAcademyStoryStage(
+        found.track,
+        storyRef.stageIndex,
+        found.stage,
       );
     }
 
@@ -1026,7 +1380,97 @@ class _YearlyProgressScreenState extends State<YearlyProgressScreen> {
               Text('$raceName · $className · ${character.academyPhase.label}'),
               const SizedBox(height: 6),
               Text('특성: $traitNames'),
-              Text('골드: ${character.gold} · 사회적 지위: ${character.socialStatus}'),
+              Text('골드: ${character.gold} · 사회적 지위: ${character.socialStatus} · 열정: ${character.passion}/100'),
+              if (character.reportCards.isNotEmpty) ...[
+                const SizedBox(height: 6),
+                Text(
+                  '역대 학기 성적: ${character.reportCards.map((c) => '${c.academyYear}학년 ${c.termLabel} ${c.grade}').join(', ')}',
+                  style: const TextStyle(color: Color(0xFF8CC59A)),
+                ),
+              ],
+              if (character.academyTitles.isNotEmpty) ...[
+                const Divider(height: 18, color: Colors.white12),
+                const Text(
+                  '보유 졸업 칭호',
+                  style: TextStyle(
+                    fontWeight: FontWeight.bold,
+                    color: Color(0xFFB99B61),
+                  ),
+                ),
+                const SizedBox(height: 4),
+                ...character.academyTitles.map((id) {
+                  final info = AcademyStoryService.titleCatalog[id];
+                  return Padding(
+                    padding: const EdgeInsets.only(bottom: 2),
+                    child: Text(
+                      info == null
+                          ? '• $id'
+                          : '• [${info.name}] ${info.effectSummary}',
+                      style: const TextStyle(
+                        fontSize: 12,
+                        color: Color(0xFFD4C9B5),
+                      ),
+                    ),
+                  );
+                }),
+              ],
+              const Divider(height: 18, color: Colors.white12),
+              const Text(
+                '인물 호감도',
+                style: TextStyle(
+                  fontWeight: FontWeight.bold,
+                  color: Color(0xFFB99B61),
+                ),
+              ),
+              const SizedBox(height: 4),
+              if (character.relationships.isEmpty)
+                const Text(
+                  '아직 인연을 맺은 인물이 없습니다.',
+                  style: TextStyle(fontSize: 12, color: Colors.white54),
+                )
+              else
+                ...((character.relationships.entries.toList()
+                      ..sort((a, b) => b.value.compareTo(a.value)))
+                    .map((entry) {
+                      final npcName =
+                          _buildRelationshipNames(content)[entry.key] ??
+                          entry.key;
+                      final val = entry.value;
+                      final bondLabel = val >= 6
+                          ? '매우 친밀'
+                          : val >= 3
+                          ? '우호적'
+                          : val > 0
+                          ? '아는 사이'
+                          : '서먹함';
+                      return Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 2),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                npcName,
+                                style: const TextStyle(
+                                  fontSize: 12,
+                                  color: Color(0xFFE8DCC3),
+                                ),
+                              ),
+                            ),
+                            Text(
+                              '$bondLabel ($val)',
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: val >= 3
+                                    ? const Color(0xFF8CC59A)
+                                    : val > 0
+                                    ? const Color(0xFFB99B61)
+                                    : const Color(0xFFD97757),
+                              ),
+                            ),
+                          ],
+                        ),
+                      );
+                    })),
               if (character.inventory.isNotEmpty)
                 Text(
                   '소지품: ${character.inventory.map((id) => GameConfig.reviveItemLabels[id] ?? id).join(', ')}',
@@ -1152,8 +1596,6 @@ class _YearlyProgressScreenState extends State<YearlyProgressScreen> {
     final className = promotedTitle.isEmpty
         ? baseClassName
         : '$promotedTitle ($baseClassName)';
-    final deferredEvents = character.deferredEvents;
-    final currentYearEvents = character.currentYearEvents;
     final canAdvanceYear = !character.hasUnresolvedRequiredEvents && !_isBusy;
     final latestChronicle = character.chronicle.isNotEmpty
         ? character.chronicle.last.narrativeText
@@ -1183,17 +1625,37 @@ class _YearlyProgressScreenState extends State<YearlyProgressScreen> {
     final needsPromotionComplete = _promotionService.isReadyToCompletePromotion(
       character,
     );
+    final pendingExam = _academyService.pendingExamFor(character);
+    final pendingReport = _academyService.pendingReportCardFor(character);
     final pendingFestival = _academyService.pendingFestivalFor(character);
     final weeklyOptions = _buildWeeklyOptions(character, content);
     final usedDays = _selectedActivities.fold<int>(
       0,
       (sum, a) => sum + a.durationDays,
     );
+    final requiredEvents = character.eventStates
+        .where((e) => e.status == EventStatus.requiredPending && e.appearedAtAge <= character.age)
+        .toList();
+    final optionalDeferredEvents = character.deferredEvents
+        .where((e) => e.status != EventStatus.requiredPending)
+        .toList();
+    final optionalYearEvents = character.currentYearEvents
+        .where((e) => e.status != EventStatus.requiredPending)
+        .toList();
+    final lockedStoryTeasers = _academyStoryService.lockedStageTeasers(character);
+    final needsGraduationCeremony =
+        character.academyPhase == AcademyPhase.graduated &&
+        !character.graduationCeremonyDone;
+
     final canStartWeek =
         !character.needsTimetableSelection &&
         !character.needsBreakChoice &&
+        pendingExam == null &&
+        pendingReport == null &&
         !needsPromotionStart &&
         !needsPromotionComplete &&
+        !needsGraduationCeremony &&
+        requiredEvents.isEmpty &&
         !_isBusy;
 
     return Center(
@@ -1317,12 +1779,252 @@ class _YearlyProgressScreenState extends State<YearlyProgressScreen> {
                         ),
                       ),
                     ],
+                    if (pendingReport != null) ...[
+                      const SizedBox(height: 12),
+                      Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.all(14),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFF1F2738),
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(color: const Color(0xFFB99B61)),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              '${pendingReport.academyYear}학년 ${pendingReport.termLabel} 성적표가 도착했습니다!',
+                              style: const TextStyle(
+                                color: Color(0xFFB99B61),
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                            const SizedBox(height: 4),
+                            const Text(
+                              '중간·기말고사 결과와 직업 주/보조 능력치를 합산한 학기 등급(A+~F)을 확인하세요.',
+                              style: TextStyle(
+                                color: Color(0xFFD4C9B5),
+                                fontSize: 12,
+                              ),
+                            ),
+                            const SizedBox(height: 10),
+                            FilledButton(
+                              onPressed: () async {
+                                final card = _academyService
+                                    .calculateReportCard(
+                                      character: character,
+                                      reportKey: pendingReport.reportKey,
+                                      academyYear: pendingReport.academyYear,
+                                      termLabel: pendingReport.termLabel,
+                                      midScore: pendingReport.midScore,
+                                      finalExamScore:
+                                          pendingReport.finalExamScore,
+                                    );
+                                final updated = character.copyWith(
+                                  gold: character.gold + card.goldDelta,
+                                  socialStatus:
+                                      character.socialStatus + card.socialDelta,
+                                  passion: (character.passion +
+                                          card.passionDelta)
+                                      .clamp(
+                                        GameConfig.minPassion,
+                                        GameConfig.maxPassion,
+                                      ),
+                                  reportCards: [...character.reportCards, card],
+                                  shownReportTermKeys: [
+                                    ...character.shownReportTermKeys,
+                                    pendingReport.reportKey,
+                                  ],
+                                );
+                                await _saveRepository.saveCurrentCharacter(
+                                  updated,
+                                );
+                                if (!mounted) return;
+                                setState(() => _character = updated);
+                                await showDialog<void>(
+                                  context: context,
+                                  builder: (dialogContext) => AlertDialog(
+                                    backgroundColor: const Color(0xFF191C2B),
+                                    title: Text(
+                                      '${card.academyYear}학년 ${card.termLabel} 성적표: ${card.grade}',
+                                      style: const TextStyle(
+                                        color: Color(0xFFB99B61),
+                                        fontWeight: FontWeight.bold,
+                                      ),
+                                    ),
+                                    content: Text(
+                                      '중간고사: ${card.midScore}점\n'
+                                      '기말고사: ${card.finalExamScore}점\n'
+                                      '직업 주/보조 능력치 환산: ${card.statScore}점\n'
+                                      '종합 점수: ${card.totalScore.toStringAsFixed(1)}점\n\n'
+                                      '${card.comment}\n'
+                                      '장학금 ${card.goldDelta >= 0 ? '+' : ''}${card.goldDelta}G · '
+                                      '열정 ${card.passionDelta >= 0 ? '+' : ''}${card.passionDelta} · '
+                                      '지위 ${card.socialDelta >= 0 ? '+' : ''}${card.socialDelta}',
+                                      style: const TextStyle(
+                                        color: Color(0xFFE8DCC3),
+                                        height: 1.5,
+                                      ),
+                                    ),
+                                    actions: [
+                                      FilledButton(
+                                        onPressed: () =>
+                                            Navigator.of(dialogContext).pop(),
+                                        child: const Text('확인'),
+                                      ),
+                                    ],
+                                  ),
+                                );
+                              },
+                              style: FilledButton.styleFrom(
+                                backgroundColor: const Color(0xFFB99B61),
+                                foregroundColor: const Color(0xFF10121B),
+                              ),
+                              child: const Text('성적표 확인하기'),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                    if (pendingExam != null && pendingReport == null) ...[
+                      const SizedBox(height: 12),
+                      Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.all(14),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFF282032),
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(color: const Color(0xFFD97757)),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              '필수 시험 · ${pendingExam.title}',
+                              style: const TextStyle(
+                                color: Color(0xFFD97757),
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              () {
+                                final pair = _academyService.examStatsForClass(
+                                  character.classId,
+                                );
+                                return '평가 기준: ${pair.primary.label}(주) · ${pair.secondary.label}(보조) · 현재 열정 ${character.passion}/100';
+                              }(),
+                              style: const TextStyle(
+                                color: Color(0xFFD4C9B5),
+                                fontSize: 12,
+                              ),
+                            ),
+                            const SizedBox(height: 10),
+                            FilledButton(
+                              onPressed: () async {
+                                final eval = _academyService.evaluateExam(
+                                  character: character,
+                                  examTitle: pendingExam.title,
+                                  burnedOut: character.burnedOutExamKeys
+                                      .contains(pendingExam.examKey),
+                                );
+                                final updatedScores = Map<String, int>.from(
+                                  character.examScores,
+                                )..[pendingExam.examKey] = eval.score;
+                                final updated = character.copyWith(
+                                  examScores: updatedScores,
+                                  passion: (character.passion +
+                                          eval.passionDelta)
+                                      .clamp(
+                                        GameConfig.minPassion,
+                                        GameConfig.maxPassion,
+                                      ),
+                                );
+                                await _saveRepository.saveCurrentCharacter(
+                                  updated,
+                                );
+                                if (!mounted) return;
+                                setState(() => _character = updated);
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  SnackBar(content: Text(eval.resultSummary)),
+                                );
+                              },
+                              style: FilledButton.styleFrom(
+                                backgroundColor: const Color(0xFFD97757),
+                                foregroundColor: const Color(0xFF10121B),
+                              ),
+                              child: Text('${pendingExam.title} 응시'),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
                     if (character.needsTimetableSelection) ...[
                       const SizedBox(height: 12),
                       _buildTimetableCard(character),
                     ] else if (character.needsBreakChoice) ...[
                       const SizedBox(height: 12),
                       _buildBreakChoiceCard(character),
+                    ],
+                    if (needsGraduationCeremony) ...[
+                      const SizedBox(height: 12),
+                      Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.all(14),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFF282218),
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(color: const Color(0xFFB99B61)),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const Text(
+                              '왕립 아카데미 졸업식',
+                              style: TextStyle(
+                                color: Color(0xFFB99B61),
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                            const SizedBox(height: 4),
+                            const Text(
+                              '학창 시절의 최종 순위와 중복 획득한 졸업 칭호, 졸업 후 첫 진로를 확정하세요.',
+                              style: TextStyle(
+                                color: Color(0xFFE8DCC3),
+                                fontSize: 12,
+                              ),
+                            ),
+                            const SizedBox(height: 10),
+                            FilledButton(
+                              onPressed: _openGraduationCeremony,
+                              style: FilledButton.styleFrom(
+                                backgroundColor: const Color(0xFFB99B61),
+                                foregroundColor: const Color(0xFF10121B),
+                              ),
+                              child: const Text('졸업식 진행하기'),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                    if (requiredEvents.isNotEmpty) ...[
+                      const SizedBox(height: 14),
+                      const _SectionTitle(
+                        title: '필수 사건',
+                        subtitle: '지금 바로 처리해야 다음 주로 넘어갈 수 있습니다.',
+                      ),
+                      const SizedBox(height: 8),
+                      ...requiredEvents.map((state) {
+                        final def = content.findEvent(state.eventId);
+                        if (def == null) return const SizedBox.shrink();
+                        return _EventCard(
+                          character: character,
+                          state: state,
+                          event: def,
+                          isCarriedOver: state.appearedAtAge < character.age,
+                          onTap: () => _openEvent(state, def),
+                        );
+                      }),
                     ],
                     if (pendingFestival != null &&
                         !character.needsTimetableSelection &&
@@ -1386,7 +2088,7 @@ class _YearlyProgressScreenState extends State<YearlyProgressScreen> {
                         title:
                             '이번 주 일정 선택 (${_selectedActivities.length}/${GameConfig.maxWeeklyActivities}건 · $usedDays/${GameConfig.daysPerWeek}일)',
                         subtitle:
-                            '장기 사건(7일)은 단독 선택 · 성장 활동과 일상 이벤트는 함께 고를 수 없습니다.',
+                            '올해 이벤트와 중복되지 않는 수업·아카데미 스토리·사교·성장·휴식 활동만 표시됩니다.',
                       ),
                       const SizedBox(height: 8),
                       ...weeklyOptions.map((option) {
@@ -1439,21 +2141,43 @@ class _YearlyProgressScreenState extends State<YearlyProgressScreen> {
                                             children: [
                                               _TagChip(
                                                 label: option.type.label,
-                                                color:
-                                                    option.type ==
-                                                        WeeklyActivityType
-                                                            .growth
-                                                    ? const Color(0xFF8CC59A)
-                                                    : option.type ==
-                                                          WeeklyActivityType
-                                                              .longEvent
-                                                    ? const Color(0xFFD97757)
-                                                    : const Color(0xFFB99B61),
+                                                color: switch (option.type) {
+                                                  WeeklyActivityType.growth =>
+                                                    const Color(0xFF8CC59A),
+                                                  WeeklyActivityType.longEvent =>
+                                                    const Color(0xFFD97757),
+                                                  WeeklyActivityType.academyStory =>
+                                                    const Color(0xFF8AA4D6),
+                                                  WeeklyActivityType.social =>
+                                                    const Color(0xFF7FD9FF),
+                                                  WeeklyActivityType.rest =>
+                                                    const Color(0xFF8CE99A),
+                                                  _ => const Color(0xFFB99B61),
+                                                },
                                               ),
                                               _TagChip(
                                                 label:
                                                     '${option.durationDays}일',
                                               ),
+                                              if (option.passionDelta != 0)
+                                                _TagChip(
+                                                  label:
+                                                      '열정 ${option.passionDelta > 0 ? '+' : ''}${option.passionDelta}',
+                                                  color: option.passionDelta > 0
+                                                      ? const Color(0xFF7FD9FF)
+                                                      : const Color(0xFFD97757),
+                                                ),
+                                              if (option.type ==
+                                                      WeeklyActivityType.course ||
+                                                  option.type ==
+                                                      WeeklyActivityType.growth ||
+                                                  option.type ==
+                                                      WeeklyActivityType.breakFocus)
+                                                _TagChip(
+                                                  label:
+                                                      '성공률 ${(_weeklyService.effectiveSuccessChance(option.successChance, character.passion) * 100).round()}%',
+                                                  color: const Color(0xFFB99B61),
+                                                ),
                                               if (option.isRequired)
                                                 const _TagChip(
                                                   label: '필수',
@@ -1502,15 +2226,53 @@ class _YearlyProgressScreenState extends State<YearlyProgressScreen> {
                           ),
                         );
                       }),
+                      if (lockedStoryTeasers.isNotEmpty) ...[
+                        const SizedBox(height: 10),
+                        Container(
+                          width: double.infinity,
+                          padding: const EdgeInsets.all(12),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFF141724),
+                            borderRadius: BorderRadius.circular(10),
+                            border: Border.all(color: Colors.white12),
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              const Text(
+                                '잠긴 아카데미 스토리 해금 조건',
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.bold,
+                                  color: Color(0xFF8AA4D6),
+                                ),
+                              ),
+                              const SizedBox(height: 6),
+                              ...lockedStoryTeasers.map(
+                                (t) => Padding(
+                                  padding: const EdgeInsets.only(bottom: 4),
+                                  child: Text(
+                                    '• ${t.track.grantTitleName} (${t.stage.title}): ${t.unmetConditions.join(' · ')}',
+                                    style: const TextStyle(
+                                      fontSize: 11,
+                                      color: Color(0xFFB9B2A5),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
                     ],
                     const SizedBox(height: 16),
-                    if (deferredEvents.isNotEmpty) ...[
+                    if (optionalDeferredEvents.isNotEmpty) ...[
                       const _SectionTitle(
                         title: '이월 이벤트',
-                        subtitle: '이전 해에서 보류되어 넘어온 사건입니다.',
+                        subtitle: '이전 해에서 보류되어 넘어온 선택 사건입니다.',
                       ),
                       const SizedBox(height: 8),
-                      ...deferredEvents.map((state) {
+                      ...optionalDeferredEvents.map((state) {
                         final def = content.findEvent(state.eventId);
                         if (def == null) return const SizedBox.shrink();
                         final legacyName =
@@ -1532,11 +2294,11 @@ class _YearlyProgressScreenState extends State<YearlyProgressScreen> {
                       const SizedBox(height: 16),
                     ],
                     _SectionTitle(
-                      title: '올해의 이벤트 목록 (${currentYearEvents.length}건)',
-                      subtitle: '위 주간 일정에 담거나 직접 눌러 바로 진행할 수도 있습니다.',
+                      title: '올해의 이벤트 목록 (${optionalYearEvents.length}건)',
+                      subtitle: '필수 사건은 상단 [필수 사건] 메뉴에 표시되며, 주간 일정과 중복되지 않습니다.',
                     ),
                     const SizedBox(height: 8),
-                    if (currentYearEvents.isEmpty)
+                    if (optionalYearEvents.isEmpty)
                       Container(
                         width: double.infinity,
                         padding: const EdgeInsets.all(16),
@@ -1546,12 +2308,12 @@ class _YearlyProgressScreenState extends State<YearlyProgressScreen> {
                           border: Border.all(color: Colors.white12),
                         ),
                         child: const Text(
-                          '현재 배정된 추가 사건이 없습니다. 주간 수련과 수업을 계속 진행해 보세요.',
+                          '현재 선택 가능한 추가 사건이 없습니다.',
                           style: TextStyle(color: Color(0xFFB9B2A5)),
                         ),
                       )
                     else
-                      ...currentYearEvents.map((state) {
+                      ...optionalYearEvents.map((state) {
                         final def = content.findEvent(state.eventId);
                         if (def == null) return const SizedBox.shrink();
                         final legacyName =
@@ -1892,6 +2654,55 @@ class _CharacterSummaryBanner extends StatelessWidget {
           Text(
             '$raceName · $className · 골드 ${character.gold} · 지위 ${character.socialStatus}',
             style: const TextStyle(fontSize: 12, color: Color(0xFFB9B2A5)),
+          ),
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              Text(
+                '열정 ${character.passion}/${GameConfig.maxPassion}',
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.bold,
+                  color: character.passion <= 30
+                      ? const Color(0xFFFF8787)
+                      : character.passion >= 70
+                      ? const Color(0xFF8CE99A)
+                      : const Color(0xFFB99B61),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(4),
+                  child: LinearProgressIndicator(
+                    value: (character.passion / GameConfig.maxPassion).clamp(
+                      0.0,
+                      1.0,
+                    ),
+                    minHeight: 7,
+                    backgroundColor: const Color(0xFF252638),
+                    valueColor: AlwaysStoppedAnimation<Color>(
+                      character.passion <= 30
+                          ? const Color(0xFFFF6B6B)
+                          : character.passion >= 70
+                          ? const Color(0xFF8CE99A)
+                          : const Color(0xFFB99B61),
+                    ),
+                  ),
+                ),
+              ),
+              if (character.passion <= 35) ...[
+                const SizedBox(width: 8),
+                const Text(
+                  '20↓ 번아웃!',
+                  style: TextStyle(
+                    fontSize: 10,
+                    color: Color(0xFFFF8787),
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+              ],
+            ],
           ),
           const SizedBox(height: 10),
           Wrap(

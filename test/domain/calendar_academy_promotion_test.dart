@@ -351,4 +351,124 @@ void main() {
       expect(picked!.single.id, 'left');
     });
   });
+
+  group('Passion, burnout, campus events, exams, and report cards', () {
+    test('maps exact class primary and secondary exam stats', () {
+      const academy = AcademyService();
+      expect(
+        academy.examStatsForClass('warrior'),
+        (primary: StatType.strength, secondary: StatType.vitality),
+      );
+      expect(
+        academy.examStatsForClass('mage'),
+        (primary: StatType.dexterity, secondary: StatType.intelligence),
+      );
+      expect(
+        academy.examStatsForClass('engineer'),
+        (primary: StatType.intelligence, secondary: StatType.dexterity),
+      );
+      expect(
+        academy.examStatsForClass('cleric'),
+        (primary: StatType.wisdom, secondary: StatType.vitality),
+      );
+    });
+
+    test('adjusts course success chance by passion and provides rotating campus activities', () {
+      final weekly = WeeklySimulationService(randomProvider: RandomProvider(5));
+      final highChance = weekly.effectiveSuccessChance(0.60, 90);
+      final midChance = weekly.effectiveSuccessChance(0.60, 50);
+      final lowChance = weekly.effectiveSuccessChance(0.60, 20);
+
+      expect(highChance, greaterThan(midChance));
+      expect(midChance, greaterThan(lowChance));
+
+      final options = weekly.buildCampusOptions(_makeChar(month: 3, day: 1));
+      expect(options.length, 4);
+      expect(options.last.id, 'campus_dorm_rest');
+      expect(options.last.passionDelta, GameConfig.passionRestRecovery);
+    });
+
+    test('burnout skips 30 days, recovers passion to 55, and fails exams passed', () {
+      final weekly = WeeklySimulationService(randomProvider: RandomProvider(2));
+      final exhausted = _makeChar(age: 15, month: 3, day: 20).copyWith(
+        passion: 18,
+      );
+
+      final result = weekly.applyBurnoutPenalty(exhausted);
+      expect(result.character.month, 4);
+      expect(result.character.day, 20);
+      expect(result.character.passion, GameConfig.burnoutRecoveredPassion);
+      expect(result.character.examScores.containsKey('15_spring_mid'), isTrue);
+      expect(result.character.examScores['15_spring_mid']!, lessThan(35));
+      expect(result.failedExamTitles, isNotEmpty);
+    });
+
+    test('computes A+ through F grades from exams and class stats', () {
+      const academy = AcademyService();
+      final highChar = _makeChar(
+        classId: 'mage',
+        month: 7,
+        stats: const Stats(
+          strength: 8,
+          vitality: 10,
+          dexterity: 18,
+          intelligence: 18,
+          wisdom: 10,
+        ),
+      );
+      final highCard = academy.calculateReportCard(
+        character: highChar,
+        reportKey: '15_spring_report',
+        academyYear: 1,
+        termLabel: '1학기',
+        midScore: 95,
+        finalExamScore: 96,
+      );
+      expect(highCard.grade, 'A+');
+      expect(highCard.goldDelta, 40);
+
+      final lowChar = _makeChar(
+        classId: 'mage',
+        month: 7,
+        stats: const Stats(
+          strength: 10,
+          vitality: 10,
+          dexterity: 6,
+          intelligence: 6,
+          wisdom: 10,
+        ),
+      );
+      final lowCard = academy.calculateReportCard(
+        character: lowChar,
+        reportKey: '15_spring_report',
+        academyYear: 1,
+        termLabel: '1학기',
+        midScore: 22,
+        finalExamScore: 25,
+      );
+      expect(lowCard.grade, 'F');
+      expect(lowCard.socialDelta, -1);
+
+      // 방학(7월) 진입 시 미공개 성적표 감지
+      final withExams = highChar.copyWith(
+        examScores: const {'15_spring_mid': 88, '15_spring_final': 90},
+      );
+      final pending = academy.pendingReportCardFor(withExams);
+      expect(pending, isNotNull);
+      expect(pending!.termLabel, '1학기');
+    });
+
+    test('restores legacy character JSON without passion or exam fields', () {
+      final json = _makeChar().toJson()
+        ..remove('passion')
+        ..remove('examScores')
+        ..remove('reportCards')
+        ..remove('shownReportTermKeys')
+        ..remove('burnedOutExamKeys');
+      final restored = Character.fromJson(json);
+      expect(restored.passion, GameConfig.initialPassion);
+      expect(restored.examScores, isEmpty);
+      expect(restored.reportCards, isEmpty);
+    });
+  });
 }

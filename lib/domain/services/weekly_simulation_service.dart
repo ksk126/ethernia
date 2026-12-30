@@ -10,6 +10,9 @@ enum WeeklyActivityType {
   daily('일상'),
   longEvent('장기 사건'),
   course('수업'),
+  academyStory('아카데미 스토리'),
+  social('사교 · 교내'),
+  rest('휴식'),
   breakFocus('방학');
 
   const WeeklyActivityType(this.label);
@@ -28,8 +31,12 @@ class WeeklyActivityOption {
     this.primaryStat,
     this.secondaryStat,
     this.linkedEventId,
+    this.linkedStoryTrackId,
+    this.linkedStoryStageIndex,
     this.isRequired = false,
     this.successChance = 0.56,
+    this.passionDelta = 0,
+    this.socialDeltaOnSuccess = 0,
     this.codexHintId,
     this.codexHintCategory,
     this.goldRewardOnSuccess = 0,
@@ -43,8 +50,12 @@ class WeeklyActivityOption {
   final StatType? primaryStat;
   final StatType? secondaryStat;
   final String? linkedEventId;
+  final String? linkedStoryTrackId;
+  final int? linkedStoryStageIndex;
   final bool isRequired;
   final double successChance;
+  final int passionDelta;
+  final int socialDeltaOnSuccess;
   final String? codexHintId;
   final String? codexHintCategory;
   final int goldRewardOnSuccess;
@@ -58,6 +69,7 @@ class MicroEventChoice {
     required this.resultText,
     this.statDeltas = const {},
     this.goldDelta = 0,
+    this.passionDelta = 0,
     this.itemAdd,
     this.socialDelta = 0,
   });
@@ -67,6 +79,7 @@ class MicroEventChoice {
   final String resultText;
   final Map<StatType, double> statDeltas;
   final int goldDelta;
+  final int passionDelta;
   final String? itemAdd;
   final int socialDelta;
 }
@@ -98,6 +111,8 @@ class WeeklyDayStep {
     this.microEvent,
     this.statDeltas = const {},
     this.goldDelta = 0,
+    this.passionDelta = 0,
+    this.socialDelta = 0,
     this.codexHintId,
     this.codexHintCategory,
   });
@@ -111,6 +126,8 @@ class WeeklyDayStep {
   final MicroEvent? microEvent;
   final Map<StatType, double> statDeltas;
   final int goldDelta;
+  final int passionDelta;
+  final int socialDelta;
   final String? codexHintId;
   final String? codexHintCategory;
 }
@@ -124,9 +141,12 @@ class WeeklySimulationPlan {
     required this.endDay,
     required this.crossedYearBoundary,
     required this.enteredMarchNewYear,
-    required List<String> linkedEventIds,
+    this.totalPassionDelta = 0,
+    List<String> linkedEventIds = const [],
+    List<({String trackId, int stageIndex})> linkedAcademyStories = const [],
   }) : steps = List.unmodifiable(steps),
-       linkedEventIds = List.unmodifiable(linkedEventIds);
+       linkedEventIds = List.unmodifiable(linkedEventIds),
+       linkedAcademyStories = List.unmodifiable(linkedAcademyStories);
 
   final List<WeeklyDayStep> steps;
   final int endAge;
@@ -134,7 +154,9 @@ class WeeklySimulationPlan {
   final int endDay;
   final bool crossedYearBoundary;
   final bool enteredMarchNewYear;
+  final int totalPassionDelta;
   final List<String> linkedEventIds;
+  final List<({String trackId, int stageIndex})> linkedAcademyStories;
 }
 
 /// 매월 30일 기준 주간(7일) 일정 시뮬레이터 (성장/일상 배타 규칙 및 돌발 선택지 포함).
@@ -154,6 +176,7 @@ class WeeklySimulationService {
       primaryStat: StatType.strength,
       secondaryStat: StatType.vitality,
       successChance: 0.50,
+      passionDelta: -GameConfig.passionCostPerGrowth,
       goldRewardOnSuccess: 18,
     ),
     WeeklyActivityOption(
@@ -165,6 +188,7 @@ class WeeklySimulationService {
       primaryStat: StatType.intelligence,
       secondaryStat: StatType.wisdom,
       successChance: 0.54,
+      passionDelta: -GameConfig.passionCostPerGrowth,
     ),
     WeeklyActivityOption(
       id: 'growth_agility',
@@ -175,6 +199,7 @@ class WeeklySimulationService {
       primaryStat: StatType.dexterity,
       secondaryStat: StatType.vitality,
       successChance: 0.54,
+      passionDelta: -GameConfig.passionCostPerGrowth,
     ),
     WeeklyActivityOption(
       id: 'growth_prayer',
@@ -185,8 +210,90 @@ class WeeklySimulationService {
       primaryStat: StatType.wisdom,
       secondaryStat: StatType.intelligence,
       successChance: 0.55,
+      passionDelta: -GameConfig.passionCostPerGrowth,
     ),
   ];
+
+  static const List<WeeklyActivityOption> _campusPool = [
+    WeeklyActivityOption(
+      id: 'campus_cafe',
+      title: '학생 휴게실 수다',
+      description: '동기들과 웃고 떠들며 지친 마음을 환기합니다. (열정 +6)',
+      type: WeeklyActivityType.social,
+      durationDays: 2,
+      primaryStat: StatType.wisdom,
+      successChance: 0.85,
+      passionDelta: 6,
+      socialDeltaOnSuccess: 1,
+    ),
+    WeeklyActivityOption(
+      id: 'campus_club',
+      title: '동아리 활동',
+      description: '관심 동아리에 모여 작은 합동 과제와 교류를 즐깁니다. (열정 +2)',
+      type: WeeklyActivityType.social,
+      durationDays: 2,
+      primaryStat: StatType.dexterity,
+      secondaryStat: StatType.intelligence,
+      successChance: 0.72,
+      passionDelta: 2,
+      socialDeltaOnSuccess: 1,
+    ),
+    WeeklyActivityOption(
+      id: 'campus_walk',
+      title: '교정 산책과 낮잠',
+      description: '햇살이 드는 정원에서 잠시 쉬어가며 체력과 기운을 회복합니다. (열정 +8)',
+      type: WeeklyActivityType.social,
+      durationDays: 2,
+      primaryStat: StatType.vitality,
+      successChance: 0.90,
+      passionDelta: 8,
+    ),
+    WeeklyActivityOption(
+      id: 'campus_part_time',
+      title: '서고 · 공방 아르바이트',
+      description: '열정을 소모해 용돈과 실무 감각을 챙깁니다. (열정 -6 · 골드 보상)',
+      type: WeeklyActivityType.social,
+      durationDays: 3,
+      primaryStat: StatType.dexterity,
+      successChance: 0.75,
+      passionDelta: -6,
+      goldRewardOnSuccess: 26,
+    ),
+    WeeklyActivityOption(
+      id: 'campus_sparring',
+      title: '동기들과 친선 대련',
+      description: '가볍게 검과 마법을 겨루며 실전 감각과 친목을 다집니다. (열정 -5)',
+      type: WeeklyActivityType.social,
+      durationDays: 2,
+      primaryStat: StatType.strength,
+      secondaryStat: StatType.dexterity,
+      successChance: 0.68,
+      passionDelta: -5,
+      socialDeltaOnSuccess: 1,
+    ),
+    WeeklyActivityOption(
+      id: 'campus_tea_gossip',
+      title: '기숙사 티타임 · 소문 청취',
+      description: '선배들과 차를 마시며 학교 안팎의 소문을 듣습니다. (열정 +5)',
+      type: WeeklyActivityType.social,
+      durationDays: 2,
+      primaryStat: StatType.wisdom,
+      secondaryStat: StatType.intelligence,
+      successChance: 0.80,
+      passionDelta: 5,
+      codexHintId: 'region_arcadia',
+      codexHintCategory: 'region',
+    ),
+  ];
+
+  static const WeeklyActivityOption campusDormRest = WeeklyActivityOption(
+    id: 'campus_dorm_rest',
+    title: '기숙사 푹 쉬기',
+    description: '수업과 걱정을 내려놓고 푹 자며 열정을 회복합니다. (열정 +14)',
+    type: WeeklyActivityType.rest,
+    durationDays: 3,
+    passionDelta: GameConfig.passionRestRecovery,
+  );
 
   static const List<MicroEvent> _ruinMicroEvents = [
     MicroEvent(
@@ -283,14 +390,16 @@ class WeeklySimulationService {
         MicroEventChoice(
           id: 'answer_bold',
           label: '배운 대로 자신 있게 대답한다',
-          resultText: '정확한 답변은 아니었지만 태도가 좋아 가산점을 받았다.',
+          resultText: '태도가 좋아 가산점을 받았고 의욕도 올랐다! (열정 +5)',
           statDeltas: {StatType.intelligence: 0.4, StatType.wisdom: 0.2},
+          passionDelta: 5,
         ),
         MicroEventChoice(
           id: 'ask_peer',
           label: '옆자리 동기에게 슬쩍 눈빛을 보낸다',
-          resultText: '무사히 위기를 넘겼지만 쑥스러움이 남았다.',
+          resultText: '무사히 위기를 넘겼지만 쑥스러움에 기운이 빠졌다. (열정 -4)',
           statDeltas: {StatType.dexterity: 0.3},
+          passionDelta: -4,
         ),
       ],
     ),
@@ -302,15 +411,82 @@ class WeeklySimulationService {
         MicroEventChoice(
           id: 'cover_flask',
           label: '재빨리 덮개를 닫는다',
-          resultText: '침착한 대처로 사고를 막아 교수님께 칭찬을 받았다.',
+          resultText: '침착한 대처로 사고를 막아 교수님께 칭찬을 받았다! (열정 +6)',
           statDeltas: {StatType.dexterity: 0.4},
+          passionDelta: 6,
           socialDelta: 1,
         ),
         MicroEventChoice(
           id: 'step_back',
           label: '일단 물러나 도움을 요청한다',
-          resultText: '안전하게 대피해 다친 곳은 없었다.',
+          resultText: '안전하게 대피했지만 뒤처리에 진이 빠졌다. (열정 -5)',
           statDeltas: {StatType.vitality: 0.3},
+          passionDelta: -5,
+        ),
+      ],
+    ),
+    MicroEvent(
+      id: 'micro_course_drowsy',
+      title: '오후 수업의 지독한 졸음',
+      prompt: '따뜻한 햇살과 교수님의 낮은 목소리가 눈꺼풀을 짓누른다.',
+      choices: [
+        MicroEventChoice(
+          id: 'pinch_stay',
+          label: '찬물로 세수하고 끝까지 집중한다',
+          resultText: '눈이 맑아졌지만 꽤 피곤했다. (열정 -6)',
+          statDeltas: {StatType.wisdom: 0.5, StatType.intelligence: 0.3},
+          passionDelta: -6,
+        ),
+        MicroEventChoice(
+          id: 'short_nap',
+          label: '앞사람 뒤에 숨어 잠시 눈을 붙인다',
+          resultText: '잠깐의 꿀잠으로 머리가 개운해졌다! (열정 +7)',
+          passionDelta: 7,
+        ),
+      ],
+    ),
+  ];
+
+  static const List<MicroEvent> _socialMicroEvents = [
+    MicroEvent(
+      id: 'micro_social_snack',
+      title: '동기의 깜짝 간식',
+      prompt: '친구가 왕도 빵집에서 사 온 따뜻한 파이를 건넸다.',
+      choices: [
+        MicroEventChoice(
+          id: 'share_joy',
+          label: '고맙게 받아 함께 나눠 먹는다',
+          resultText: '달콤한 향과 웃음으로 피로가 싹 사라졌다! (열정 +8)',
+          passionDelta: 8,
+          socialDelta: 1,
+        ),
+        MicroEventChoice(
+          id: 'decline_diet',
+          label: '정중히 사양하고 공부 노트를 본다',
+          resultText: '조금 아쉬웠지만 집중력은 조금 올랐다. (열정 -3)',
+          statDeltas: {StatType.intelligence: 0.3},
+          passionDelta: -3,
+        ),
+      ],
+    ),
+    MicroEvent(
+      id: 'micro_social_rumor',
+      title: '복도의 날 선 소문',
+      prompt: '어느 귀족 생도가 당신의 실력을 은근히 비웃는 말을 들었다.',
+      choices: [
+        MicroEventChoice(
+          id: 'laugh_off',
+          label: '가볍게 웃어넘기고 갈 길을 간다',
+          resultText: '여유로운 태도로 기분을 지켰다. (열정 +4)',
+          statDeltas: {StatType.wisdom: 0.4},
+          passionDelta: 4,
+        ),
+        MicroEventChoice(
+          id: 'brood_angry',
+          label: '마음에 담아 두고 하루 종일 신경 쓴다',
+          resultText: '속이 상해 기운이 뚝 떨어졌다... (열정 -8)',
+          statDeltas: {StatType.strength: 0.3},
+          passionDelta: -8,
         ),
       ],
     ),
@@ -369,6 +545,93 @@ class WeeklySimulationService {
     return true;
   }
 
+  /// 열정치를 반영한 실제 성공 확률 계산.
+  double effectiveSuccessChance(double baseChance, int passion) {
+    return (baseChance + AcademyService.passionSuccessModifier(passion))
+        .clamp(0.10, 0.95);
+  }
+
+  /// 매주 조금씩 달라지는 아카데미 사교·교내 일상 선택지 3종 + 기숙사 휴식.
+  List<WeeklyActivityOption> buildCampusOptions(Character character) {
+    final seed = character.age * 100 + character.month * 13 + character.day;
+    final rng = RandomProvider(seed);
+    final shuffled = List<WeeklyActivityOption>.from(_campusPool);
+    for (var i = shuffled.length - 1; i > 0; i--) {
+      final j = rng.nextInt(i + 1);
+      final tmp = shuffled[i];
+      shuffled[i] = shuffled[j];
+      shuffled[j] = tmp;
+    }
+    return [...shuffled.take(3), campusDormRest];
+  }
+
+  /// 번아웃(열정 20 이하) 시 한 달(30일)을 통째로 날리고, 그 사이 걸친 시험을 결시 처리한다.
+  ({
+    Character character,
+    bool crossedYearBoundary,
+    bool enteredMarchNewYear,
+    List<String> failedExamTitles,
+  }) applyBurnoutPenalty(Character character) {
+    var age = character.age;
+    var month = character.month;
+    var day = character.day;
+    var crossedYear = false;
+    var enteredMarch = false;
+    final examScores = Map<String, int>.from(character.examScores);
+    final burnedExams = Set<String>.from(character.burnedOutExamKeys);
+    final failedExamTitles = <String>[];
+    final visitedMonths = <(int, int)>{(age, month)};
+
+    for (var i = 0; i < GameConfig.burnoutSkipDays; i++) {
+      day++;
+      if (day > GameConfig.daysPerMonth) {
+        day = 1;
+        month++;
+        if (month > GameConfig.monthsPerYear) {
+          month = 1;
+          age++;
+          crossedYear = true;
+        }
+        if (month == GameConfig.academyStartMonth) {
+          enteredMarch = true;
+        }
+        visitedMonths.add((age, month));
+      }
+    }
+
+    if (character.academyPhase == AcademyPhase.enrolled) {
+      for (final (y, m) in visitedMonths) {
+        final exam = switch (m) {
+          4 => (key: '${y}_spring_mid', title: '1학기 중간고사'),
+          6 => (key: '${y}_spring_final', title: '1학기 기말고사'),
+          10 => (key: '${y}_fall_mid', title: '2학기 중간고사'),
+          12 => (key: '${y}_fall_final', title: '2학기 기말고사'),
+          _ => null,
+        };
+        if (exam != null && !examScores.containsKey(exam.key)) {
+          final failScore = 18 + _random.nextInt(12);
+          examScores[exam.key] = failScore;
+          burnedExams.add(exam.key);
+          failedExamTitles.add('${exam.title}($failScore점)');
+        }
+      }
+    }
+
+    return (
+      character: character.copyWith(
+        age: age,
+        month: month,
+        day: day,
+        passion: GameConfig.burnoutRecoveredPassion,
+        examScores: examScores,
+        burnedOutExamKeys: burnedExams,
+      ),
+      crossedYearBoundary: crossedYear,
+      enteredMarchNewYear: enteredMarch,
+      failedExamTitles: failedExamTitles,
+    );
+  }
+
   /// 선택한 활동들을 7일(하루씩) 타임라인 시뮬레이션으로 펼쳐 생성한다.
   WeeklySimulationPlan simulateWeek({
     required Character character,
@@ -376,11 +639,13 @@ class WeeklySimulationService {
   }) {
     final steps = <WeeklyDayStep>[];
     final linkedEventIds = <String>[];
+    final linkedAcademyStories = <({String trackId, int stageIndex})>[];
     var age = character.age;
     var month = character.month;
     var day = character.day;
     var crossedYear = false;
     var enteredMarch = false;
+    var totalPassionDelta = 0;
 
     // 7일 일정 슬롯에 활동 배정
     final daySlots = <WeeklyActivityOption?>[];
@@ -388,12 +653,23 @@ class WeeklySimulationService {
       if (act.linkedEventId != null && !linkedEventIds.contains(act.linkedEventId)) {
         linkedEventIds.add(act.linkedEventId!);
       }
+      if (act.linkedStoryTrackId != null && act.linkedStoryStageIndex != null) {
+        linkedAcademyStories.add((
+          trackId: act.linkedStoryTrackId!,
+          stageIndex: act.linkedStoryStageIndex!,
+        ));
+      }
       for (var d = 0; d < act.durationDays && daySlots.length < GameConfig.daysPerWeek; d++) {
         daySlots.add(act);
       }
     }
     while (daySlots.length < GameConfig.daysPerWeek) {
       daySlots.add(null);
+    }
+
+    // 아무 일정도 고르지 않고 한 주를 쉰 경우 열정 크게 회복
+    if (chosenActivities.isEmpty) {
+      totalPassionDelta += GameConfig.passionRestRecovery;
     }
 
     var microEventCount = 0;
@@ -405,46 +681,74 @@ class WeeklySimulationService {
           (i == GameConfig.daysPerWeek - 1 || daySlots[i + 1]?.id != act.id);
 
       MicroEvent? micro;
-      if (act != null && microEventCount < 1 && !isFirstDayOfAct && _random.nextDouble() < 0.42) {
+      if (act != null &&
+          microEventCount < 1 &&
+          !isFirstDayOfAct &&
+          _random.nextDouble() < 0.45) {
         micro = _pickMicroEvent(act.type);
         microEventCount++;
       } else if (act != null &&
           act.durationDays >= GameConfig.daysPerWeek &&
           i == 3 &&
           microEventCount < 1) {
-        // 7일 장기 탐사는 4일차에 돌발 선택지를 안정적으로 1회 제공.
         micro = _pickMicroEvent(act.type);
         microEventCount++;
       }
 
       if (act == null) {
+        final restGain = (chosenActivities.isEmpty && i == GameConfig.daysPerWeek - 1)
+            ? GameConfig.passionRestRecovery
+            : 0;
         steps.add(
           WeeklyDayStep(
             month: month,
             day: day,
             activityTitle: '휴식',
-            message: '$month월 $day일 — ${character.name}은(는) 숨을 고르며 컨디션을 정비했다.',
+            passionDelta: restGain,
+            message: chosenActivities.isEmpty && i == GameConfig.daysPerWeek - 1
+                ? '$month월 $day일 — ${character.name}은(는) 푹 쉬며 열정을 회복했다! (열정 +$restGain)'
+                : '$month월 $day일 — ${character.name}은(는) 숨을 고르며 컨디션을 정비했다.',
           ),
         );
       } else if (isLastDayOfAct &&
           (act.type == WeeklyActivityType.growth ||
               act.type == WeeklyActivityType.course ||
+              act.type == WeeklyActivityType.social ||
+              act.type == WeeklyActivityType.rest ||
               act.type == WeeklyActivityType.breakFocus)) {
-        final success = _random.nextDouble() < act.successChance;
+        final chance = effectiveSuccessChance(
+          act.successChance,
+          character.passion,
+        );
+        final success = act.type == WeeklyActivityType.rest
+            ? true
+            : _random.nextDouble() < chance;
         final deltas = <StatType, double>{};
         if (act.primaryStat != null) {
           deltas[act.primaryStat!] = switch (act.type) {
             WeeklyActivityType.growth => success ? 1.5 : 0.3,
             WeeklyActivityType.course => success ? 1.0 : 0.25,
+            WeeklyActivityType.social => success ? 0.5 : 0.15,
             WeeklyActivityType.breakFocus => success ? 1.6 : 0.4,
             _ => 0.0,
           };
         }
         if (act.secondaryStat != null) {
-          deltas[act.secondaryStat!] = success ? 0.5 : 0.1;
+          deltas[act.secondaryStat!] = switch (act.type) {
+            WeeklyActivityType.social => success ? 0.25 : 0.0,
+            _ => success ? 0.5 : 0.1,
+          };
         }
         final goldGain = success ? act.goldRewardOnSuccess : 0;
-        final resultWord = success ? '성공' : '아쉬운 실패';
+        final socialGain = success ? act.socialDeltaOnSuccess : 0;
+        final pDelta = act.passionDelta;
+        totalPassionDelta += pDelta;
+        final pText = pDelta == 0
+            ? ''
+            : ' · 열정 ${pDelta > 0 ? '+' : ''}$pDelta';
+        final resultWord = act.type == WeeklyActivityType.rest
+            ? '충분한 휴식'
+            : (success ? '성공' : '아쉬운 실패');
         steps.add(
           WeeklyDayStep(
             month: month,
@@ -455,24 +759,44 @@ class WeeklySimulationService {
             microEvent: micro,
             statDeltas: deltas,
             goldDelta: goldGain,
+            passionDelta: pDelta,
+            socialDelta: socialGain,
             codexHintId: success ? act.codexHintId : null,
             codexHintCategory: success ? act.codexHintCategory : null,
             message:
-                '$month월 $day일 — ${character.name}은(는) [${act.title}]을(를) 마쳤다! ($resultWord)',
+                '$month월 $day일 — ${character.name}은(는) [${act.title}]을(를) 마쳤다! ($resultWord$pText)',
           ),
         );
       } else {
-        final flavor = _dayFlavor(act, character.name);
-        steps.add(
-          WeeklyDayStep(
-            month: month,
-            day: day,
-            activityTitle: act.title,
-            activityType: act.type,
-            microEvent: micro,
-            message: '$month월 $day일 — $flavor',
-          ),
-        );
+        if (isLastDayOfAct) {
+          final pDelta = act.passionDelta;
+          totalPassionDelta += pDelta;
+          steps.add(
+            WeeklyDayStep(
+              month: month,
+              day: day,
+              activityTitle: act.title,
+              activityType: act.type,
+              microEvent: micro,
+              passionDelta: pDelta,
+              message:
+                  '$month월 $day일 — ${_dayFlavor(act, character.name)}'
+                  '${pDelta == 0 ? '' : ' (열정 ${pDelta > 0 ? '+' : ''}$pDelta)'}',
+            ),
+          );
+        } else {
+          final flavor = _dayFlavor(act, character.name);
+          steps.add(
+            WeeklyDayStep(
+              month: month,
+              day: day,
+              activityTitle: act.title,
+              activityType: act.type,
+              microEvent: micro,
+              message: '$month월 $day일 — $flavor',
+            ),
+          );
+        }
       }
 
       // 날짜 1일 전진 (매월 30일 기준)
@@ -498,7 +822,9 @@ class WeeklySimulationService {
       endDay: day,
       crossedYearBoundary: crossedYear,
       enteredMarchNewYear: enteredMarch,
+      totalPassionDelta: totalPassionDelta,
       linkedEventIds: linkedEventIds,
+      linkedAcademyStories: linkedAcademyStories,
     );
   }
 
@@ -521,6 +847,7 @@ class WeeklySimulationService {
           primaryStat: course.primaryStat,
           secondaryStat: course.secondaryStat,
           successChance: course.successChance,
+          passionDelta: -GameConfig.passionCostPerCourse,
           codexHintId: course.codexHintId,
           codexHintCategory: course.codexHintCategory,
           goldRewardOnSuccess: course.goldRewardOnSuccess,
@@ -536,6 +863,9 @@ class WeeklySimulationService {
       WeeklyActivityType.growth || WeeklyActivityType.breakFocus =>
         _growthMicroEvents,
       WeeklyActivityType.course => _courseMicroEvents,
+      WeeklyActivityType.academyStory => _courseMicroEvents,
+      WeeklyActivityType.social || WeeklyActivityType.rest =>
+        _socialMicroEvents,
       WeeklyActivityType.daily => _dailyMicroEvents,
     };
     return _random.pickOne(pool);
@@ -549,6 +879,12 @@ class WeeklySimulationService {
         '$name은(는) [${act.title}]에 온몸을 던져 땀을 흘리고 있다.',
       WeeklyActivityType.course =>
         '$name은(는) [${act.title}] 강의에 집중하며 필기를 이어갔다.',
+      WeeklyActivityType.academyStory =>
+        '$name은(는) [${act.title}]의 단서를 좇아 바쁘게 움직였다.',
+      WeeklyActivityType.social =>
+        '$name은(는) [${act.title}]으로 학교에서 즐거운 시간을 보내고 있다.',
+      WeeklyActivityType.rest =>
+        '$name은(는) 기숙사에서 느긋하게 휴식을 취하고 있다.',
       WeeklyActivityType.breakFocus =>
         '$name은(는) 방학 동안 [${act.title}]에 몰두하고 있다.',
       WeeklyActivityType.daily =>

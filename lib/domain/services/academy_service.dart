@@ -1,5 +1,6 @@
 import '../models/character.dart';
 import '../models/stats.dart';
+import 'random_provider.dart';
 
 /// 왕립 아카데미 정규 수업 정의.
 class AcademyCourse {
@@ -367,5 +368,205 @@ class AcademyService {
       4 => '졸업을 앞둔 4학년, 마지막 아카데미의 봄이 찾아왔다.',
       _ => '$academyYear학년의 새 학기가 시작되었다.',
     };
+  }
+
+  /// 직업별 시험·성적 산출용 주/보조 능력치 (사용자 확정 규칙).
+  /// - 전사: 힘(STR) / 체력(VIT)
+  /// - 마법사: 민첩(DEX) / 지능(INT)
+  /// - 공학자: 지능(INT) / 민첩(DEX)
+  /// - 성직자: 정신력(WIS) / 체력(VIT)
+  ({StatType primary, StatType secondary}) examStatsForClass(String classId) {
+    return switch (classId) {
+      'warrior' => (primary: StatType.strength, secondary: StatType.vitality),
+      'mage' => (primary: StatType.dexterity, secondary: StatType.intelligence),
+      'engineer' => (primary: StatType.intelligence, secondary: StatType.dexterity),
+      'cleric' => (primary: StatType.wisdom, secondary: StatType.vitality),
+      _ => (primary: StatType.strength, secondary: StatType.vitality),
+    };
+  }
+
+  /// 열정 수치에 따른 수업·성장 활동 성공 확률 보정치.
+  static double passionSuccessModifier(int passion) {
+    if (passion >= 85) return 0.18;
+    if (passion >= 65) return 0.08;
+    if (passion >= 45) return 0.0;
+    if (passion >= 25) return -0.14;
+    return -0.30;
+  }
+
+  /// 현재 월에 아직 치르지 않은 중간고사(4월·10월) 또는 기말고사(6월·12월) 정보.
+  ({String examKey, String title, bool isMidterm})? pendingExamFor(
+    Character character,
+  ) {
+    if (character.academyPhase != AcademyPhase.enrolled) return null;
+    final info = switch (character.month) {
+      4 => (key: '${character.age}_spring_mid', title: '1학기 중간고사', mid: true),
+      6 => (key: '${character.age}_spring_final', title: '1학기 기말고사', mid: false),
+      10 => (key: '${character.age}_fall_mid', title: '2학기 중간고사', mid: true),
+      12 => (key: '${character.age}_fall_final', title: '2학기 기말고사', mid: false),
+      _ => null,
+    };
+    if (info == null) return null;
+    if (character.examScores.containsKey(info.key)) return null;
+    return (examKey: info.key, title: info.title, isMidterm: info.mid);
+  }
+
+  /// 시험 점수(0~100)를 주/보조 능력치와 열정(또는 번아웃 결시)으로 계산한다.
+  ({int score, String resultSummary, int passionDelta}) evaluateExam({
+    required Character character,
+    required String examTitle,
+    bool burnedOut = false,
+    RandomProvider? randomProvider,
+  }) {
+    final rng = randomProvider ?? RandomProvider();
+    if (burnedOut) {
+      final score = 18 + rng.nextInt(12);
+      return (
+        score: score,
+        resultSummary: '번아웃으로 한 달을 날린 탓에 $examTitle을(를) 완전히 망쳤다! ($score점)',
+        passionDelta: -4,
+      );
+    }
+
+    final pair = examStatsForClass(character.classId);
+    final primaryVal = character.stats.getValue(pair.primary);
+    final secondaryVal = character.stats.getValue(pair.secondary);
+    final statPart = primaryVal * 3.2 + secondaryVal * 2.0;
+    final passionPart = (character.passion - 50) * 0.45;
+    final variance = rng.nextInt(17) - 8;
+    final score = (statPart + passionPart + variance).round().clamp(5, 100);
+
+    if (score >= 78) {
+      return (
+        score: score,
+        resultSummary:
+            '$examTitle에서 뛰어난 성적을 거두었다! ($score점 · ${pair.primary.shortLabel}/${pair.secondary.shortLabel} 우수)',
+        passionDelta: 6,
+      );
+    }
+    if (score >= 52) {
+      return (
+        score: score,
+        resultSummary: '$examTitle을(를) 무난하게 치러냈다. ($score점)',
+        passionDelta: -2,
+      );
+    }
+    return (
+      score: score,
+      resultSummary:
+          '$examTitle에서 기대에 못 미치는 성적을 받았다... ($score점 · 열정·능력치 부족)',
+      passionDelta: -6,
+    );
+  }
+
+  /// 방학 진입 시(7월 여름 방학 / 1월 겨울 방학) 아직 공개하지 않은 직전 학기 성적표 정보.
+  ({
+    String reportKey,
+    int academyYear,
+    String termLabel,
+    int midScore,
+    int finalExamScore,
+  })? pendingReportCardFor(Character character) {
+    if (character.academyPhase != AcademyPhase.enrolled) return null;
+    if (character.month == 7) {
+      final key = '${character.age}_spring_report';
+      if (character.shownReportTermKeys.contains(key)) return null;
+      final midKey = '${character.age}_spring_mid';
+      final finalKey = '${character.age}_spring_final';
+      if (!character.examScores.containsKey(midKey) &&
+          !character.examScores.containsKey(finalKey)) {
+        return null;
+      }
+      return (
+        reportKey: key,
+        academyYear: character.academyYear,
+        termLabel: '1학기',
+        midScore: character.examScores[midKey] ?? 25,
+        finalExamScore: character.examScores[finalKey] ?? 25,
+      );
+    }
+    if (character.month == 1) {
+      final prevAge = character.age - 1;
+      final key = '${prevAge}_fall_report';
+      if (character.shownReportTermKeys.contains(key)) return null;
+      final midKey = '${prevAge}_fall_mid';
+      final finalKey = '${prevAge}_fall_final';
+      if (!character.examScores.containsKey(midKey) &&
+          !character.examScores.containsKey(finalKey)) {
+        return null;
+      }
+      return (
+        reportKey: key,
+        academyYear: (character.academyYear - 1).clamp(1, 9),
+        termLabel: '2학기',
+        midScore: character.examScores[midKey] ?? 25,
+        finalExamScore: character.examScores[finalKey] ?? 25,
+      );
+    }
+    return null;
+  }
+
+  /// 주/보조 능력치 + 중간고사 + 기말고사 점수를 합산해 A+~F 학기 성적표를 산출한다.
+  SemesterReportCard calculateReportCard({
+    required Character character,
+    required String reportKey,
+    required int academyYear,
+    required String termLabel,
+    required int midScore,
+    required int finalExamScore,
+  }) {
+    final pair = examStatsForClass(character.classId);
+    final primaryVal = character.stats.getValue(pair.primary);
+    final secondaryVal = character.stats.getValue(pair.secondary);
+    final statScore = (primaryVal * 3.8 + secondaryVal * 2.2)
+        .round()
+        .clamp(0, 100);
+    final total =
+        midScore * 0.35 + finalExamScore * 0.40 + statScore * 0.25;
+
+    final (grade, gold, passion, social, comment) = switch (total) {
+      >= 93 => (
+        'A+',
+        40,
+        10,
+        2,
+        '수석 후보에 걸맞은 완벽한 성적! 교수진이 극찬하며 특별 장학금을 지급했다.',
+      ),
+      >= 86 => (
+        'A',
+        25,
+        8,
+        1,
+        '매우 우수한 학기 성적이다. 다음 학기가 한층 기대된다.',
+      ),
+      >= 79 => ('B+', 14, 5, 1, '탄탄한 실력으로 상위권을 유지했다.'),
+      >= 72 => ('B', 10, 3, 0, '성실함이 돋보이는 무난한 성적이다.'),
+      >= 65 => ('C+', 0, 0, 0, '조금 아쉽지만 평균 이상은 지켜냈다.'),
+      >= 58 => ('C', 0, -2, 0, '열정과 실력을 조금 더 다듬을 필요가 있다.'),
+      >= 50 => ('D+', 0, -5, 0, '턱걸이로 낙제를 면했다. 다음 학기엔 각성이 필요하다.'),
+      >= 42 => ('D', 0, -8, 0, '위험한 성적표다. 담당 교수가 따끔한 경고를 남겼다.'),
+      _ => (
+        'F',
+        0,
+        -12,
+        -1,
+        '낙제 성적... 아카데미 게시판에 이름이 오르며 큰 좌절감을 맛보았다.',
+      ),
+    };
+
+    return SemesterReportCard(
+      reportKey: reportKey,
+      academyYear: academyYear,
+      termLabel: termLabel,
+      midScore: midScore,
+      finalExamScore: finalExamScore,
+      statScore: statScore,
+      totalScore: total,
+      grade: grade,
+      goldDelta: gold,
+      passionDelta: passion,
+      socialDelta: social,
+      comment: comment,
+    );
   }
 }

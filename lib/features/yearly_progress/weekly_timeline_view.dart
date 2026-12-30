@@ -203,7 +203,9 @@ class _WeeklyTimelineViewState extends State<WeeklyTimelineView> {
                     height: 1.4,
                   ),
                 ),
-                if (current.statDeltas.isNotEmpty || current.goldDelta != 0) ...[
+                if (current.statDeltas.isNotEmpty ||
+                    current.goldDelta != 0 ||
+                    current.passionDelta != 0) ...[
                   const SizedBox(height: 6),
                   Wrap(
                     spacing: 6,
@@ -218,6 +220,14 @@ class _WeeklyTimelineViewState extends State<WeeklyTimelineView> {
                               : const Color(0xFFD97757),
                         ),
                       ),
+                      if (current.passionDelta != 0)
+                        _MiniBadge(
+                          label:
+                              '열정 ${current.passionDelta >= 0 ? '+' : ''}${current.passionDelta}',
+                          color: current.passionDelta >= 0
+                              ? const Color(0xFF7FD9FF)
+                              : const Color(0xFFD97757),
+                        ),
                       if (current.goldDelta != 0)
                         _MiniBadge(
                           label:

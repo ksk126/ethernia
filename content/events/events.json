@@ -3192,7 +3192,7 @@
     "description": "에르데인 왕국 최고의 교육기관에 들어선 첫 관문. 어떤 방식으로 자신의 재능을 증명할까?",
     "category": "growth",
     "year_min": 15,
-    "year_max": 16,
+    "year_max": 15,
     "conditions": { "academy_phase": "enrolled" },
     "weight": 28,
     "deferrable": false,
@@ -4502,5 +4502,356 @@
       }
     ],
     "chronicle_text": "평온한 은퇴를 고민할 나이가 되었다."
+  },
+  {
+    "event_id": "EVT_ACADEMY_CLUB_FAIR_085",
+    "title": "동아리 신입 모집제",
+    "description": "중앙 광장에 검술·마도·탐구·다도 동아리의 천막이 줄지어 섰다. 동기들이 손짓하며 함께 둘러보자고 권한다.",
+    "category": "daily",
+    "year_min": 15,
+    "year_max": 19,
+    "conditions": {
+      "academy_phase": "enrolled"
+    },
+    "weight": 26,
+    "deferrable": true,
+    "max_defer": 2,
+    "repeatable": false,
+    "choices": [
+      {
+        "choice_id": "join_exploration_club",
+        "label": "미리아가 권하는 탐구·탐험 동아리에 들른다",
+        "description": "열정 회복 · 민첩/정신력 소폭 상승",
+        "outcomes": {
+          "default": {
+            "outcome_id": "club_miria_ok",
+            "result_text": "기묘한 지도와 유물 이야기에 시간 가는 줄 몰랐다! 지쳤던 의욕이 다시 차올랐다.",
+            "chronicle_text": "동아리 신입 모집제에서 미리아와 함께 탐험 동아리를 체험했다.",
+            "effects": [
+              { "type": "passion_delta", "target": "passion", "value": 10 },
+              { "type": "stat_delta", "target": "dex", "value": 0.4 },
+              { "type": "relationship_change", "target": "npc_miria", "value": 2 },
+              { "type": "codex_unlock", "target": "npc_miria", "meta": "character" }
+            ]
+          }
+        }
+      },
+      {
+        "choice_id": "help_club_booth",
+        "label": "천막 정리를 도와주며 용돈을 번다",
+        "description": "골드 +24G · 열정 소모",
+        "outcomes": {
+          "default": {
+            "outcome_id": "club_work_ok",
+            "result_text": "무거운 상자를 나르느라 진이 빠졌지만 두둑한 수고비를 챙겼다.",
+            "chronicle_text": "신입 모집제 부스 정리를 도와 용돈을 벌었다.",
+            "effects": [
+              { "type": "gold_delta", "target": "gold", "value": 24 },
+              { "type": "stat_delta", "target": "vit", "value": 0.4 },
+              { "type": "passion_delta", "target": "passion", "value": -5 }
+            ]
+          }
+        }
+      }
+    ],
+    "chronicle_text": "아카데미 동아리 신입 모집제를 둘러보았다."
+  },
+  {
+    "event_id": "EVT_ACADEMY_MIDNIGHT_LIBRARY_086",
+    "title": "한밤의 서고 밀담",
+    "description": "통금 시간이 지난 밤, 에이든이 조용히 대도서관 등불을 흔들며 흥미로운 고서를 찾았다고 속삭였다.",
+    "category": "daily",
+    "year_min": 15,
+    "year_max": 19,
+    "conditions": {
+      "academy_phase": "enrolled"
+    },
+    "weight": 22,
+    "deferrable": true,
+    "max_defer": 2,
+    "repeatable": false,
+    "choices": [
+      {
+        "choice_id": "read_with_aiden",
+        "label": "몰래 따라가 밤새 고서를 함께 읽는다",
+        "description": "지능/지혜 상승 · 수면 부족으로 열정 소폭 하락",
+        "outcomes": {
+          "default": {
+            "outcome_id": "midnight_read_ok",
+            "result_text": "고대 문명의 마법 기록을 엿보며 시야가 트였지만, 다음 날 아침 눈꺼풀이 천근만근이었다.",
+            "chronicle_text": "에이든과 함께 한밤중 대도서관의 고서를 살펴보았다.",
+            "effects": [
+              { "type": "stat_delta", "target": "int", "value": 0.7 },
+              { "type": "stat_delta", "target": "wis", "value": 0.4 },
+              { "type": "passion_delta", "target": "passion", "value": -6 },
+              { "type": "relationship_change", "target": "npc_aiden", "value": 2 },
+              { "type": "codex_unlock", "target": "npc_aiden", "meta": "character" }
+            ]
+          }
+        }
+      },
+      {
+        "choice_id": "sleep_dorm",
+        "label": "내일을 위해 정중히 거절하고 푹 잔다",
+        "description": "열정 크게 회복",
+        "outcomes": {
+          "default": {
+            "outcome_id": "midnight_sleep",
+            "result_text": "기숙사 침대에 몸을 뉘자 곧장 깊은 잠에 빠져들었다.",
+            "chronicle_text": "밤늦은 권유를 사양하고 체력과 열정을 회복했다.",
+            "effects": [
+              { "type": "passion_delta", "target": "passion", "value": 12 },
+              { "type": "stat_delta", "target": "vit", "value": 0.3 }
+            ]
+          }
+        }
+      }
+    ],
+    "chronicle_text": "한밤중 서고에서 에이든의 부름을 받았다."
+  },
+  {
+    "event_id": "EVT_ACADEMY_TEA_PARTY_087",
+    "title": "귀족 생도들의 다과회",
+    "description": "카일 로젠베르크가 주최한 정원 다과회에 초대장이 도착했다. 평민과 귀족 생도 사이의 미묘한 시선이 오간다.",
+    "category": "daily",
+    "year_min": 15,
+    "year_max": 19,
+    "conditions": {
+      "academy_phase": "enrolled"
+    },
+    "weight": 22,
+    "deferrable": true,
+    "max_defer": 2,
+    "repeatable": false,
+    "choices": [
+      {
+        "choice_id": "attend_politely",
+        "label": "예의를 지켜 참석해 사교 인맥을 넓힌다",
+        "description": "사회적 지위 상승 · 약간의 긴장감(열정 -4)",
+        "outcomes": {
+          "default": {
+            "outcome_id": "tea_party_ok",
+            "result_text": "까다로운 예법 덕분에 긴장이 좀 쌓였지만 카일과 유력 생도들의 눈도장을 받았다.",
+            "chronicle_text": "카일의 다과회에 참석해 귀족 생도들과 교류했다.",
+            "effects": [
+              { "type": "social_status_delta", "target": "social_status", "value": 1 },
+              { "type": "gold_delta", "target": "gold", "value": 15 },
+              { "type": "passion_delta", "target": "passion", "value": -4 },
+              { "type": "relationship_change", "target": "npc_kyle", "value": 2 },
+              { "type": "codex_unlock", "target": "npc_kyle", "meta": "character" }
+            ]
+          }
+        },
+        "outcome_variants": [
+          {
+            "weight": 60,
+            "min_social_status": 3,
+            "outcome": {
+              "outcome_id": "tea_party_respected",
+              "result_text": "이미 알려진 당신의 평판 덕분에 귀족 생도들이 먼저 자리를 권했다! 두둑한 후원과 명성을 얻었다.",
+              "chronicle_text": "높은 평판으로 카일의 다과회에서 극진한 대우를 받았다.",
+              "effects": [
+                { "type": "social_status_delta", "target": "social_status", "value": 2 },
+                { "type": "gold_delta", "target": "gold", "value": 30 },
+                { "type": "passion_delta", "target": "passion", "value": 4 },
+                { "type": "relationship_change", "target": "npc_kyle", "value": 3 },
+                { "type": "codex_unlock", "target": "npc_kyle", "meta": "character" }
+              ]
+            }
+          },
+          {
+            "weight": 60,
+            "max_social_status": 1,
+            "outcome": {
+              "outcome_id": "tea_party_snubbed",
+              "result_text": "낮은 지위를 얕본 일부 귀족 생도가 냉담한 시선을 보냈다. 억지로 웃느라 진이 빠졌다.",
+              "chronicle_text": "다과회에서 귀족 생도들의 냉대를 겪고 자존심에 상처를 입었다.",
+              "effects": [
+                { "type": "passion_delta", "target": "passion", "value": -8 },
+                { "type": "stat_delta", "target": "wis", "value": 0.4 },
+                { "type": "relationship_change", "target": "npc_kyle", "value": 1 },
+                { "type": "codex_unlock", "target": "npc_kyle", "meta": "character" }
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "choice_id": "relax_with_desserts",
+        "label": "어려운 대화 대신 다과를 즐기며 기분 전환한다",
+        "description": "열정 +10",
+        "outcomes": {
+          "default": {
+            "outcome_id": "tea_party_sweet",
+            "result_text": "달콤한 홍차와 과자 덕분에 학교생활의 스트레스가 싹 풀렸다!",
+            "chronicle_text": "다과회에서 여유롭게 홍차를 즐기며 기운을 되찾았다.",
+            "effects": [
+              { "type": "passion_delta", "target": "passion", "value": 10 },
+              { "type": "stat_delta", "target": "wis", "value": 0.3 }
+            ]
+          }
+        }
+      }
+    ],
+    "chronicle_text": "귀족 생도들의 다과회 초대장을 받았다."
+  },
+  {
+    "event_id": "EVT_ACADEMY_MARKET_ERRAND_088",
+    "title": "아르카디아 거리 외출",
+    "description": "모처럼 받은 외출 허가증! 수도 아르카디아의 상점가와 주점이 활기로 가득하다.",
+    "category": "daily",
+    "year_min": 15,
+    "year_max": 19,
+    "conditions": {
+      "academy_phase": "enrolled"
+    },
+    "weight": 25,
+    "deferrable": true,
+    "max_defer": 2,
+    "repeatable": true,
+    "choices": [
+      {
+        "choice_id": "buy_snacks_walk",
+        "label": "길거리 간식을 사 먹으며 느긋하게 구경한다",
+        "description": "골드 소폭 지출(-10G) · 열정 +14",
+        "outcomes": {
+          "default": {
+            "outcome_id": "market_refresh",
+            "result_text": "따뜻한 꼬치와 과일 주스로 배를 채우자 학교로 돌아갈 힘과 열정이 솟았다!",
+            "chronicle_text": "아르카디아 거리 외출로 기분을 크게 전환했다.",
+            "effects": [
+              { "type": "gold_delta", "target": "gold", "value": -10 },
+              { "type": "passion_delta", "target": "passion", "value": 14 },
+              { "type": "codex_unlock", "target": "region_arcadia", "meta": "region" }
+            ]
+          }
+        }
+      },
+      {
+        "choice_id": "window_shop_bookstall",
+        "label": "헌책방 좌판을 뒤져 값싼 참고서를 고른다",
+        "description": "지능/지혜 상승 · 열정 +3",
+        "outcomes": {
+          "default": {
+            "outcome_id": "market_books",
+            "result_text": "선배의 필기가 빼곡히 남은 낡은 노트를 구했다. 다음 시험에 큰 도움이 될 듯하다.",
+            "chronicle_text": "아르카디아 헌책방에서 쓸모 있는 참고서를 찾았다.",
+            "effects": [
+              { "type": "stat_delta", "target": "int", "value": 0.4 },
+              { "type": "stat_delta", "target": "wis", "value": 0.4 },
+              { "type": "passion_delta", "target": "passion", "value": 3 }
+            ]
+          }
+        }
+      }
+    ],
+    "chronicle_text": "외출 허가를 받아 아르카디아 시내에 다녀왔다."
+  },
+  {
+    "event_id": "EVT_ACADEMY_LOST_FAMILIAR_089",
+    "title": "길을 잃은 사역마",
+    "description": "기숙사 복도 구석에서 은빛 털을 가진 작은 사역마가 길을 잃고 끙끙거리고 있다.",
+    "category": "daily",
+    "year_min": 15,
+    "year_max": 19,
+    "conditions": {
+      "academy_phase": "enrolled"
+    },
+    "weight": 20,
+    "deferrable": true,
+    "max_defer": 2,
+    "repeatable": false,
+    "choices": [
+      {
+        "choice_id": "return_to_prof",
+        "label": "주인을 찾아 데려다준다",
+        "description": "열정 +8 · 평판 +1",
+        "outcomes": {
+          "default": {
+            "outcome_id": "familiar_returned",
+            "result_text": "사역마의 주인이었던 교수가 환하게 웃으며 간식과 칭찬을 아끼지 않았다.",
+            "chronicle_text": "길을 잃은 사역마를 주인에게 돌려주어 칭찬을 받았다.",
+            "effects": [
+              { "type": "passion_delta", "target": "passion", "value": 8 },
+              { "type": "social_status_delta", "target": "social_status", "value": 1 },
+              { "type": "gold_delta", "target": "gold", "value": 12 }
+            ]
+          }
+        }
+      },
+      {
+        "choice_id": "play_and_sketch",
+        "label": "마력 구조를 스케치하며 한참 놀아준다",
+        "description": "민첩/지능 소폭 상승 · 열정 +6",
+        "outcomes": {
+          "default": {
+            "outcome_id": "familiar_sketched",
+            "result_text": "사역마의 움직임을 따라 그리다 보니 마력 감각과 기분이 함께 좋아졌다.",
+            "chronicle_text": "사역마와 어울리며 관찰 기록을 남겼다.",
+            "effects": [
+              { "type": "stat_delta", "target": "dex", "value": 0.4 },
+              { "type": "stat_delta", "target": "int", "value": 0.4 },
+              { "type": "passion_delta", "target": "passion", "value": 6 }
+            ]
+          }
+        }
+      }
+    ],
+    "chronicle_text": "기숙사에서 길을 잃은 사역마를 발견했다."
+  },
+  {
+    "event_id": "EVT_ACADEMY_STUDY_GROUP_090",
+    "title": "시험 대비 스터디 모임",
+    "description": "엘레나와 동기들이 강의실에 모여 시험 예상 문제를 함께 정리하자고 제안했다.",
+    "category": "daily",
+    "year_min": 15,
+    "year_max": 19,
+    "conditions": {
+      "academy_phase": "enrolled"
+    },
+    "weight": 26,
+    "deferrable": true,
+    "max_defer": 2,
+    "repeatable": true,
+    "choices": [
+      {
+        "choice_id": "study_hard_group",
+        "label": "밤늦게까지 빡세게 정리한다",
+        "description": "능력치 고르게 상승 · 열정 -7",
+        "outcomes": {
+          "default": {
+            "outcome_id": "group_study_intense",
+            "result_text": "핵심 범위를 말끔히 정리했지만 피로가 꽤 쌓였다. 시험 전 열정 관리가 관건이다.",
+            "chronicle_text": "동기들과 밤늦은 스터디 모임을 진행해 실력을 끌어올렸다.",
+            "effects": [
+              { "type": "stat_delta", "target": "str", "value": 0.3 },
+              { "type": "stat_delta", "target": "dex", "value": 0.3 },
+              { "type": "stat_delta", "target": "int", "value": 0.5 },
+              { "type": "stat_delta", "target": "wis", "value": 0.4 },
+              { "type": "passion_delta", "target": "passion", "value": -7 },
+              { "type": "relationship_change", "target": "npc_elena", "value": 1 },
+              { "type": "codex_unlock", "target": "npc_elena", "meta": "character" }
+            ]
+          }
+        }
+      },
+      {
+        "choice_id": "light_review_chat",
+        "label": "가볍게 요약만 나누고 서로를 응원한다",
+        "description": "열정 +7 · 지혜 소폭 상승",
+        "outcomes": {
+          "default": {
+            "outcome_id": "group_study_light",
+            "result_text": "부담을 덜어내고 나니 오히려 머리가 맑아지고 공부 의욕이 살아났다.",
+            "chronicle_text": "동기들과 가볍게 복습하며 서로를 격려했다.",
+            "effects": [
+              { "type": "stat_delta", "target": "wis", "value": 0.4 },
+              { "type": "passion_delta", "target": "passion", "value": 7 }
+            ]
+          }
+        }
+      }
+    ],
+    "chronicle_text": "시험 대비 스터디 모임에 참여했다."
   }
 ]

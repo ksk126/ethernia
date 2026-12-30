@@ -28,6 +28,20 @@ class GameConfig {
   static const double promotionStatGainRequired = 6.0;
   static const double promotionMinimumTargetStat = 24.0;
 
+  /// 열정(Passion) · 번아웃 · 휴식 상수.
+  static const int initialPassion = 80;
+  static const int minPassion = 0;
+  static const int maxPassion = 100;
+  static const int burnoutPassionThreshold = 20;
+  static const int burnoutSkipDays = 30;
+  static const int burnoutRecoveredPassion = 55;
+  static const int passionCostPerCourse = 6;
+  static const int passionCostPerGrowth = 7;
+  static const int passionCostPerLongEvent = 8;
+  static const int passionCostPerDaily = 4;
+  static const int passionCostPerAcademyStory = 6;
+  static const int passionRestRecovery = 14;
+
   /// 왕립 아카데미 졸업 나이 기본 제안값 (추후 기획 확정에 따라 조정 가능).
   static const int academyEndAge = 19;
 

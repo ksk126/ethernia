@@ -52,6 +52,7 @@ class EventResolver {
   final RandomProvider _random;
 
   /// 선택지 판정 성공 확률을 계산한다. (화면 힌트 표시에도 동일 식을 재사용)
+  /// 인물 호감도·사회적 지위·졸업 칭호 보너스도 반영된다.
   double calculateSuccessChance(Character character, EventCheck check) {
     final statValue = character.stats.getValue(check.stat);
     var chance = check.baseSuccessChance + (statValue - check.threshold) * 0.08;
@@ -60,6 +61,46 @@ class EventResolver {
       if (character.traitIds.contains(entry.key)) {
         chance += entry.value;
       }
+    }
+
+    // 호감도 보너스: 우호적인 인연이 많을수록 이벤트 협조·성공률이 소폭 오른다.
+    final positiveRels = character.relationships.values.where((v) => v > 0);
+    if (positiveRels.isNotEmpty) {
+      final sumAffinity = positiveRels.fold<int>(0, (a, b) => a + b);
+      chance += (sumAffinity * 0.008).clamp(0.0, 0.12);
+    }
+
+    // 졸업 칭호 보너스
+    final titles = character.academyTitles;
+    if ((titles.contains('title_valedictorian') ||
+            titles.contains('title_salutatorian')) &&
+        (check.stat == StatType.intelligence || check.stat == StatType.wisdom)) {
+      chance += 0.06;
+    }
+    if (titles.contains('title_promising_warrior') &&
+        (check.stat == StatType.strength || check.stat == StatType.vitality)) {
+      chance += 0.06;
+    }
+    if (titles.contains('title_promising_mage') &&
+        check.stat == StatType.intelligence) {
+      chance += 0.06;
+    }
+    if (titles.contains('title_promising_engineer') &&
+        (check.stat == StatType.dexterity ||
+            check.stat == StatType.intelligence)) {
+      chance += 0.06;
+    }
+    if (titles.contains('title_promising_cleric') &&
+        check.stat == StatType.wisdom) {
+      chance += 0.06;
+    }
+    if (titles.contains('title_trusted_mediator') &&
+        check.stat == StatType.wisdom) {
+      chance += 0.05;
+    }
+    if (titles.contains('title_night_patroller') &&
+        check.stat == StatType.dexterity) {
+      chance += 0.06;
     }
 
     return chance.clamp(0.05, 0.95);
@@ -78,11 +119,11 @@ class EventResolver {
 
     bool? checkPassed;
     double? successChance;
-    final EventOutcome outcome;
+    EventOutcome rawOutcome;
 
     if (battleWonOverride != null && choice.failureOutcome != null) {
       checkPassed = battleWonOverride;
-      outcome = battleWonOverride
+      rawOutcome = battleWonOverride
           ? choice.successOutcome
           : choice.failureOutcome!;
     } else if (choice.outcomeVariants.isNotEmpty) {
@@ -100,21 +141,53 @@ class EventResolver {
             break;
           }
         }
-        outcome = picked.outcome;
+        rawOutcome = picked.outcome;
       } else {
-        outcome = choice.successOutcome;
+        rawOutcome = choice.successOutcome;
       }
     } else if (choice.check != null && choice.failureOutcome != null) {
       successChance = calculateSuccessChance(character, choice.check!);
       checkPassed = _random.nextDouble() < successChance;
-      outcome = checkPassed ? choice.successOutcome : choice.failureOutcome!;
+      rawOutcome = checkPassed ? choice.successOutcome : choice.failureOutcome!;
     } else {
-      outcome = choice.successOutcome;
+      rawOutcome = choice.successOutcome;
     }
+
+    // 졸업 칭호 [사교계의 총아] 보유 시 사기/소매치기/도난 피해를 높은 확률(75%)로 간파해 무효화!
+    final idLower = rawOutcome.outcomeId.toLowerCase();
+    final isScamLike =
+        idLower.contains('scam') ||
+        idLower.contains('pickpocket') ||
+        idLower.contains('robbed');
+    final outcome =
+        (isScamLike &&
+            character.academyTitles.contains('title_social_darling') &&
+            _random.nextDouble() < 0.75)
+        ? EventOutcome(
+            outcomeId: '${rawOutcome.outcomeId}_blocked',
+            resultText:
+                '상대의 말투와 수법이 귀족 연회에서 들어 본 사기 수법과 판박이였다! '
+                '[사교계의 총아]의 눈썰미로 피해를 완벽히 막아내고 지혜와 평판을 얻었다.',
+            chronicleText: '[사교계의 총아]의 안목으로 사기 수법을 간파해 위기를 모면했다.',
+            effects: const [
+              EventEffect(
+                type: EventEffectType.statDelta,
+                target: 'wis',
+                value: 0.4,
+              ),
+              EventEffect(
+                type: EventEffectType.socialStatusDelta,
+                target: 'social_status',
+                value: 1,
+              ),
+            ],
+          )
+        : rawOutcome;
 
     var stats = character.stats;
     var gold = character.gold;
     var socialStatus = character.socialStatus;
+    var passion = character.passion;
     final inventory = List<String>.from(character.inventory);
     final relationships = Map<String, int>.from(character.relationships);
     final flags = Set<String>.from(character.flags);
@@ -149,11 +222,23 @@ class EventResolver {
           socialStatus += delta;
           final sign = delta >= 0 ? '+' : '';
           effectLabels.add('사회적 지위 $sign$delta');
+        case EventEffectType.passionDelta:
+          final delta = effect.value.round();
+          passion = (passion + delta).clamp(
+            GameConfig.minPassion,
+            GameConfig.maxPassion,
+          );
+          final sign = delta >= 0 ? '+' : '';
+          effectLabels.add('열정 $sign$delta');
         case EventEffectType.itemAdd:
           inventory.add(effect.target);
           effectLabels.add('아이템 획득: ${effect.target}');
         case EventEffectType.relationshipChange:
-          final delta = effect.value.round();
+          var delta = effect.value.round();
+          if (delta > 0 &&
+              character.academyTitles.contains('title_popular_student')) {
+            delta += 1;
+          }
           relationships[effect.target] =
               (relationships[effect.target] ?? 0) + delta;
           final sign = delta >= 0 ? '+' : '';
@@ -267,6 +352,7 @@ class EventResolver {
       stats: stats,
       gold: gold,
       socialStatus: socialStatus,
+      passion: passion,
       inventory: inventory,
       relationships: relationships,
       flags: flags,
