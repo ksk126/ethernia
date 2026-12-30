@@ -458,6 +458,37 @@ void main() {
       expect(pending!.termLabel, '1학기');
     });
 
+    test('micro event choices produce varied good and bad outcomes randomly', () {
+      final results = <String>{};
+      final coverChoice = const MicroEventChoice(
+        id: 'cover_flask',
+        label: '재빨리 덮개를 닫는다',
+        resultText: '',
+        outcomes: [
+          MicroEventOutcome(
+            resultText: '칭찬을 받았다!',
+            weight: 50,
+            passionDelta: 6,
+            socialDelta: 1,
+          ),
+          MicroEventOutcome(
+            resultText: '손등을 데고 혼났다!',
+            weight: 50,
+            passionDelta: -8,
+            socialDelta: -1,
+          ),
+        ],
+      );
+      for (var seed = 1; seed <= 40; seed++) {
+        final svc = WeeklySimulationService(
+          randomProvider: RandomProvider(seed),
+        );
+        results.add(svc.resolveMicroChoice(coverChoice).resultText);
+      }
+      expect(results, contains('칭찬을 받았다!'));
+      expect(results, contains('손등을 데고 혼났다!'));
+    });
+
     test('restores legacy character JSON without passion or exam fields', () {
       final json = _makeChar().toJson()
         ..remove('passion')

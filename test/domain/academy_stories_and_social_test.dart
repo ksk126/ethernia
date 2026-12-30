@@ -185,80 +185,94 @@ void main() {
   });
 
   group('Academy stories and graduation ceremony', () {
-    test('separates semester/break stories, gates stages by conditions/cooldown, and supports overlapping titles', () {
+    test('every title track requires 4-5 gated stages, supports cooldowns, and grants no freebie graduation titles', () {
       const service = AcademyStoryService();
-      // 초기 조건(지위 0, 골드 0, 호감도 0)에서는 조건을 만족하는 스토리만 나타남
-      final freshSpring = service.availableStagesFor(_makeStudent(month: 3));
-      final breakStages = service.availableStagesFor(_makeStudent(month: 7));
-      final lockedSpring = service.lockedStageTeasers(_makeStudent(month: 3));
 
-      expect(freshSpring, isNotEmpty);
+      // 모든 칭호 부여 아카데미 스토리는 반드시 4단계 이상이어야 하며, 방학 스토리는 즉시 칭호를 주지 않는다.
+      for (final track in AcademyStoryService.tracks) {
+        if (track.grantTitleId != null) {
+          expect(
+            track.stages.length,
+            greaterThanOrEqualTo(4),
+            reason: '${track.id} must have >= 4 stages before granting title',
+          );
+        } else {
+          expect(track.onlyOnBreak, isTrue);
+        }
+      }
+
+      // 초기 상태에서는 학기/방학 분리 및 잠긴 조건 안내가 정상 작동
+      final freshSpring = service.availableStagesFor(_makeStudent(month: 3));
+      final lockedSpring = service.lockedStageTeasers(_makeStudent(month: 3));
       expect(freshSpring.every((s) => !s.track.onlyOnBreak), isTrue);
-      expect(breakStages, isNotEmpty);
-      expect(breakStages.every((s) => s.track.onlyOnBreak), isTrue);
       expect(lockedSpring, isNotEmpty);
 
-      // 사교계의 총아 2단계는 학년·지위·골드·호감도·대기 일수(28일) 모두 충족해야 해금됨
-      final baseSocial = _makeStudent(
-        age: 16,
-        month: 4,
-        socialStatus: 4,
-        relationships: const {'npc_kyle': 3},
+      // 수석 졸업생 4단계 중 3단계까지만 끝낸 경우 아직 칭호 없음
+      final valedictorianBeforeFinal = _makeStudent(
+        age: 17,
+        month: 6,
+        socialStatus: 2,
+        relationships: const {'npc_rival': 2},
       ).copyWith(
-        gold: 60,
-        academyStorySteps: const {'story_social_darling': 1},
+        stats: const Stats(
+          strength: 10,
+          vitality: 10,
+          dexterity: 12,
+          intelligence: 17,
+          wisdom: 14,
+        ),
+        academyStorySteps: const {'story_valedictorian': 3},
       );
-      final dayCount = baseSocial.totalDaysElapsed;
-      // 쿨다운 미달(5일 경과) 시 잠김
-      final cooling = baseSocial.copyWith(
-        academyStoryLastDay: {'story_social_darling': dayCount - 5},
-      );
+      final dCount = valedictorianBeforeFinal.totalDaysElapsed;
+      // 대기 일수(75일) 미충족 시 4단계 잠김
       expect(
         service
-            .availableStagesFor(cooling)
-            .any((s) => s.track.id == 'story_social_darling'),
+            .availableStagesFor(
+              valedictorianBeforeFinal.copyWith(
+                academyStoryLastDay: {'story_valedictorian': dCount - 20},
+              ),
+            )
+            .any((s) => s.track.id == 'story_valedictorian'),
         isFalse,
       );
-      // 쿨다운 충족(30일 경과) 시 해금
-      final ready = baseSocial.copyWith(
-        academyStoryLastDay: {'story_social_darling': dayCount - 30},
-      );
+      // 대기 일수(75일+) 충족 시 4단계 해금
       expect(
         service
-            .availableStagesFor(ready)
-            .any((s) => s.track.id == 'story_social_darling'),
+            .availableStagesFor(
+              valedictorianBeforeFinal.copyWith(
+                academyStoryLastDay: {'story_valedictorian': dCount - 80},
+              ),
+            )
+            .any((s) => s.track.id == 'story_valedictorian'),
         isTrue,
       );
 
-      final grad = _makeStudent(
-        age: 20,
-        academyPhase: AcademyPhase.graduated,
-        academyTitles: const {
-          'title_promising_mage',
-          'title_social_darling',
-          'title_hidden_hero',
-        },
-        reportCards: const [
-          SemesterReportCard(
-            reportKey: '15_spring_report',
-            academyYear: 1,
-            termLabel: '1학기',
-            midScore: 92,
-            finalExamScore: 94,
-            statScore: 88,
-            totalScore: 91.9,
-            grade: 'A',
-            goldDelta: 25,
-            passionDelta: 8,
-            socialDelta: 1,
-            comment: '',
-          ),
-        ],
+      // 아무 스토리도 끝내지 못한 첫 플레이는 칭호 0개 · 평범한 졸업생!
+      final plainGrad = service.evaluateGraduation(
+        _makeStudent(
+          age: 20,
+          academyPhase: AcademyPhase.graduated,
+        ),
       );
-      final eval = service.evaluateGraduation(grad);
-      expect(eval.academicRank, '수석 졸업생');
+      expect(plainGrad.academicRank, '평범한 졸업생');
+      expect(plainGrad.titles, isEmpty);
+
+      // 모든 챕터를 완수한 칭호들은 중복 보유되어 졸업식에 함께 표시됨
+      final multiGrad = service.evaluateGraduation(
+        _makeStudent(
+          age: 20,
+          academyPhase: AcademyPhase.graduated,
+          academyTitles: const {
+            'title_valedictorian',
+            'title_promising_mage',
+            'title_social_darling',
+            'title_hidden_hero',
+          },
+        ),
+      );
+      expect(multiGrad.academicRank, '수석 졸업생');
       expect(
-        eval.titles.map((t) => t.id),
+        multiGrad.titles.map((t) => t.id),
         containsAll([
           'title_valedictorian',
           'title_promising_mage',
@@ -266,6 +280,37 @@ void main() {
           'title_hidden_hero',
         ]),
       );
+    });
+
+    test('hides other classes major tracks from warrior while keeping shared tracks', () {
+      const service = AcademyStoryService();
+      final warrior = _makeStudent(month: 3).copyWith(
+        classId: 'warrior',
+        stats: const Stats(
+          strength: 12,
+          vitality: 12,
+          dexterity: 12,
+          intelligence: 12,
+          wisdom: 12,
+        ),
+      );
+      final availableIds = service
+          .availableStagesFor(warrior)
+          .map((e) => e.track.id)
+          .toSet();
+      final lockedIds = service
+          .lockedStageTeasers(warrior)
+          .map((e) => e.track.id)
+          .toSet();
+
+      for (final otherMajor in [
+        'story_promising_mage',
+        'story_promising_engineer',
+        'story_promising_cleric',
+      ]) {
+        expect(availableIds, isNot(contains(otherMajor)));
+        expect(lockedIds, isNot(contains(otherMajor)));
+      }
     });
 
     test('restores legacy character JSON without academy story/title fields', () {

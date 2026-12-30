@@ -72,10 +72,11 @@ class _WeeklyTimelineViewState extends State<WeeklyTimelineView> {
   void _pickMicroChoice(MicroEventChoice choice) {
     final micro = _pausedMicroEvent;
     if (micro == null) return;
+    final resolved = WeeklySimulationService().resolveMicroChoice(choice);
     setState(() {
       _resolvedMicroIds.add(micro.id);
-      _pickedMicroChoices.add(choice);
-      _extraLogs.add('↳ [${micro.title}] ${choice.resultText}');
+      _pickedMicroChoices.add(resolved);
+      _extraLogs.add('↳ [${micro.title}] ${resolved.resultText}');
       _pausedMicroEvent = null;
     });
     _checkCurrentDayMicroOrSchedule();

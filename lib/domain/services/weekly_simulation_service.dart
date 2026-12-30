@@ -61,6 +61,27 @@ class WeeklyActivityOption {
   final int goldRewardOnSuccess;
 }
 
+/// 돌발 이벤트 선택지가 랜덤으로 가질 수 있는 개별 결과(성공·실패·변수).
+class MicroEventOutcome {
+  const MicroEventOutcome({
+    required this.resultText,
+    this.weight = 50,
+    this.statDeltas = const {},
+    this.goldDelta = 0,
+    this.passionDelta = 0,
+    this.itemAdd,
+    this.socialDelta = 0,
+  });
+
+  final String resultText;
+  final int weight;
+  final Map<StatType, double> statDeltas;
+  final int goldDelta;
+  final int passionDelta;
+  final String? itemAdd;
+  final int socialDelta;
+}
+
 /// 주간 진행 도중 하루를 멈추고 고르게 만드는 사소한 돌발 선택지.
 class MicroEventChoice {
   const MicroEventChoice({
@@ -72,6 +93,7 @@ class MicroEventChoice {
     this.passionDelta = 0,
     this.itemAdd,
     this.socialDelta = 0,
+    this.outcomes = const [],
   });
 
   final String id;
@@ -82,6 +104,7 @@ class MicroEventChoice {
   final int passionDelta;
   final String? itemAdd;
   final int socialDelta;
+  final List<MicroEventOutcome> outcomes;
 }
 
 /// 주간 타임라인 도중 발생하는 사소한 돌발 이벤트 (예: 유적에서 길 잃음 / 물건 발견).
@@ -304,16 +327,44 @@ class WeeklySimulationService {
         MicroEventChoice(
           id: 'take_item',
           label: '조용히 챙긴다',
-          resultText: '펜던트를 팔아 22G를 얻었지만 찜찜한 한기가 남았다.',
+          resultText: '펜던트를 팔아 22G를 얻었다.',
           goldDelta: 22,
-          statDeltas: {StatType.wisdom: -0.2},
+          outcomes: [
+            MicroEventOutcome(
+              resultText: '진품 골동품이었다! 상점에 넘겨 28G를 손에 넣었다.',
+              weight: 50,
+              goldDelta: 28,
+              passionDelta: 4,
+            ),
+            MicroEventOutcome(
+              resultText: '불길한 저주가 깃든 모조품이었다! 치료비로 15G를 쓰고 기운이 빠졌다.',
+              weight: 50,
+              goldDelta: -15,
+              passionDelta: -7,
+              statDeltas: {StatType.wisdom: -0.3},
+            ),
+          ],
         ),
         MicroEventChoice(
           id: 'give_guard',
           label: '경비병에게 맡긴다',
-          resultText: '성실한 태도를 인정받아 평판과 정신력이 소폭 올랐다.',
+          resultText: '성실한 태도를 인정받아 평판과 정신력이 올랐다.',
           socialDelta: 1,
-          statDeltas: {StatType.wisdom: 0.4},
+          outcomes: [
+            MicroEventOutcome(
+              resultText: '위험물을 잘 신고했다며 경비대가 사례금 12G와 표창을 주었다!',
+              weight: 55,
+              goldDelta: 12,
+              socialDelta: 1,
+              passionDelta: 4,
+              statDeltas: {StatType.wisdom: 0.4},
+            ),
+            MicroEventOutcome(
+              resultText: '장황한 조서를 쓰느라 반나절을 날려 지쳐 버렸다.',
+              weight: 45,
+              passionDelta: -6,
+            ),
+          ],
         ),
       ],
     ),
@@ -325,15 +376,41 @@ class WeeklySimulationService {
         MicroEventChoice(
           id: 'left_torch',
           label: '왼쪽 횃불이 흔들리는 길',
-          resultText: '오래된 보급 흔적에서 약초 조각과 비상금을 챙겼다.',
-          goldDelta: 14,
-          statDeltas: {StatType.dexterity: 0.3},
+          resultText: '보급 흔적을 찾았다.',
+          outcomes: [
+            MicroEventOutcome(
+              resultText: '오래된 탐사대 보급품에서 비상금 18G와 단서를 챙겼다!',
+              weight: 52,
+              goldDelta: 18,
+              passionDelta: 4,
+              statDeltas: {StatType.dexterity: 0.3},
+            ),
+            MicroEventOutcome(
+              resultText: '막다른 함정 방이었다! 간신히 빠져나오다 발목을 삐었다.',
+              weight: 48,
+              passionDelta: -6,
+              statDeltas: {StatType.vitality: -0.3},
+            ),
+          ],
         ),
         MicroEventChoice(
           id: 'right_wind',
           label: '오른쪽 바람 소리가 나는 길',
-          resultText: '차가운 지하 바람을 뚫고 안전하게 출구를 찾았다.',
-          statDeltas: {StatType.vitality: 0.3, StatType.wisdom: 0.3},
+          resultText: '안전하게 출구를 찾았다.',
+          outcomes: [
+            MicroEventOutcome(
+              resultText: '시원한 바람이 출구로 이어졌다! 체력과 정신력이 맑아졌다.',
+              weight: 55,
+              passionDelta: 5,
+              statDeltas: {StatType.vitality: 0.4, StatType.wisdom: 0.3},
+            ),
+            MicroEventOutcome(
+              resultText: '차가운 습기에 갇혀 몇 시간을 헤맨 끝에야 겨우 빠져나왔다.',
+              weight: 45,
+              passionDelta: -7,
+              statDeltas: {StatType.vitality: -0.2},
+            ),
+          ],
         ),
       ],
     ),
@@ -348,15 +425,40 @@ class WeeklySimulationService {
         MicroEventChoice(
           id: 'open_chest',
           label: '열어본다',
-          resultText: '먼지 사이에서 작은 회복 물약과 동전을 건졌다!',
-          goldDelta: 16,
-          itemAdd: 'healing_potion',
+          resultText: '회복 물약을 발견했다.',
+          outcomes: [
+            MicroEventOutcome(
+              resultText: '먼지 사이에서 [생명 회복약]과 16G를 건졌다!',
+              weight: 48,
+              goldDelta: 16,
+              passionDelta: 5,
+              itemAdd: 'healing_potion',
+            ),
+            MicroEventOutcome(
+              resultText: '녹슨 독침 함정이 튀어나왔다! 간신히 막았지만 몸이 욱신거린다.',
+              weight: 52,
+              passionDelta: -7,
+              statDeltas: {StatType.vitality: -0.4},
+            ),
+          ],
         ),
         MicroEventChoice(
           id: 'skip_chest',
           label: '함정일 수 있으니 수련에 집중한다',
-          resultText: '흔들림 없는 집중력으로 기초가 한층 단단해졌다.',
-          statDeltas: {StatType.vitality: 0.4, StatType.wisdom: 0.2},
+          resultText: '수련에 집중했다.',
+          outcomes: [
+            MicroEventOutcome(
+              resultText: '흔들림 없는 집중력으로 기초가 한층 단단해졌다!',
+              weight: 60,
+              passionDelta: 3,
+              statDeltas: {StatType.vitality: 0.4, StatType.wisdom: 0.3},
+            ),
+            MicroEventOutcome(
+              resultText: '뒤늦게 다른 모험가가 그 상자에서 보물을 꺼내는 걸 보고 속이 쓰렸다.',
+              weight: 40,
+              passionDelta: -5,
+            ),
+          ],
         ),
       ],
     ),
@@ -368,14 +470,40 @@ class WeeklySimulationService {
         MicroEventChoice(
           id: 'listen_tip',
           label: '겸허히 받아들여 교정한다',
-          resultText: '오랜 버릇을 고쳐 몸이 한결 가벼워졌다.',
-          statDeltas: {StatType.dexterity: 0.4, StatType.strength: 0.3},
+          resultText: '자세를 교정했다.',
+          outcomes: [
+            MicroEventOutcome(
+              resultText: '오랜 버릇을 고쳐 몸이 놀랍도록 가벼워졌다!',
+              weight: 58,
+              passionDelta: 5,
+              statDeltas: {StatType.dexterity: 0.4, StatType.strength: 0.4},
+            ),
+            MicroEventOutcome(
+              resultText: '체형에 안 맞는 엉터리 훈수여서 오히려 리듬이 무너졌다.',
+              weight: 42,
+              passionDelta: -5,
+              statDeltas: {StatType.dexterity: -0.2},
+            ),
+          ],
         ),
         MicroEventChoice(
           id: 'keep_own',
           label: '내 방식대로 밀어붙인다',
-          resultText: '고집스럽게 반복해 근력과 의지가 미세하게 올랐다.',
-          statDeltas: {StatType.strength: 0.4},
+          resultText: '내 방식으로 수련했다.',
+          outcomes: [
+            MicroEventOutcome(
+              resultText: '고집스럽게 반복한 끝에 나만의 감각을 깨우쳤다!',
+              weight: 50,
+              passionDelta: 4,
+              statDeltas: {StatType.strength: 0.5},
+            ),
+            MicroEventOutcome(
+              resultText: '무리한 자세를 반복하다 어깨에 담이 걸렸다.',
+              weight: 50,
+              passionDelta: -6,
+              statDeltas: {StatType.vitality: -0.3},
+            ),
+          ],
         ),
       ],
     ),
@@ -390,16 +518,41 @@ class WeeklySimulationService {
         MicroEventChoice(
           id: 'answer_bold',
           label: '배운 대로 자신 있게 대답한다',
-          resultText: '태도가 좋아 가산점을 받았고 의욕도 올랐다! (열정 +5)',
-          statDeltas: {StatType.intelligence: 0.4, StatType.wisdom: 0.2},
-          passionDelta: 5,
+          resultText: '대답을 마쳤다.',
+          outcomes: [
+            MicroEventOutcome(
+              resultText: '명쾌한 답변에 교수님이 크게 칭찬하며 가산점을 주었다! (열정 +6)',
+              weight: 52,
+              statDeltas: {StatType.intelligence: 0.5, StatType.wisdom: 0.3},
+              passionDelta: 6,
+              socialDelta: 1,
+            ),
+            MicroEventOutcome(
+              resultText: '엉뚱한 답을 외쳐 강의실에 웃음이 터졌고 창피함에 기운이 꺾였다. (열정 -7)',
+              weight: 48,
+              passionDelta: -7,
+              socialDelta: -1,
+            ),
+          ],
         ),
         MicroEventChoice(
           id: 'ask_peer',
           label: '옆자리 동기에게 슬쩍 눈빛을 보낸다',
-          resultText: '무사히 위기를 넘겼지만 쑥스러움에 기운이 빠졌다. (열정 -4)',
-          statDeltas: {StatType.dexterity: 0.3},
-          passionDelta: -4,
+          resultText: '동기에게 도움을 청했다.',
+          outcomes: [
+            MicroEventOutcome(
+              resultText: '동기가 기가 막히게 정답을 속삭여 주어 위기를 넘겼다! (열정 +3)',
+              weight: 50,
+              statDeltas: {StatType.dexterity: 0.3},
+              passionDelta: 3,
+            ),
+            MicroEventOutcome(
+              resultText: '컨닝하려다 교수님께 딱 들켜 호되게 혼났다! (열정 -8)',
+              weight: 50,
+              passionDelta: -8,
+              socialDelta: -1,
+            ),
+          ],
         ),
       ],
     ),
@@ -411,17 +564,43 @@ class WeeklySimulationService {
         MicroEventChoice(
           id: 'cover_flask',
           label: '재빨리 덮개를 닫는다',
-          resultText: '침착한 대처로 사고를 막아 교수님께 칭찬을 받았다! (열정 +6)',
-          statDeltas: {StatType.dexterity: 0.4},
-          passionDelta: 6,
-          socialDelta: 1,
+          resultText: '덮개를 닫았다.',
+          outcomes: [
+            MicroEventOutcome(
+              resultText: '침착한 대처로 폭발을 막아 교수님께 큰 칭찬을 받았다! (열정 +6)',
+              weight: 50,
+              statDeltas: {StatType.dexterity: 0.5},
+              passionDelta: 6,
+              socialDelta: 1,
+            ),
+            MicroEventOutcome(
+              resultText: '손등을 데어 버렸다! 왜 즉시 알리지 않았냐며 교수님께 크게 혼났다. (열정 -8)',
+              weight: 50,
+              statDeltas: {StatType.vitality: -0.3},
+              passionDelta: -8,
+              socialDelta: -1,
+            ),
+          ],
         ),
         MicroEventChoice(
           id: 'step_back',
           label: '일단 물러나 도움을 요청한다',
-          resultText: '안전하게 대피했지만 뒤처리에 진이 빠졌다. (열정 -5)',
-          statDeltas: {StatType.vitality: 0.3},
-          passionDelta: -5,
+          resultText: '교수님께 알렸다.',
+          outcomes: [
+            MicroEventOutcome(
+              resultText: '안전을 최우선으로 판단했다며 교수님께 칭찬을 받았다! (열정 +4)',
+              weight: 52,
+              statDeltas: {StatType.wisdom: 0.4},
+              passionDelta: 4,
+              socialDelta: 1,
+            ),
+            MicroEventOutcome(
+              resultText: '큰 사고는 없었지만 뒤처리를 도맡느라 진이 쭉 빠졌다. (열정 -6)',
+              weight: 48,
+              statDeltas: {StatType.vitality: -0.2},
+              passionDelta: -6,
+            ),
+          ],
         ),
       ],
     ),
@@ -433,15 +612,38 @@ class WeeklySimulationService {
         MicroEventChoice(
           id: 'pinch_stay',
           label: '찬물로 세수하고 끝까지 집중한다',
-          resultText: '눈이 맑아졌지만 꽤 피곤했다. (열정 -6)',
-          statDeltas: {StatType.wisdom: 0.5, StatType.intelligence: 0.3},
-          passionDelta: -6,
+          resultText: '잠을 쫓았다.',
+          outcomes: [
+            MicroEventOutcome(
+              resultText: '정신이 번쩍 들어 시험에 나올 핵심 필기를 완벽히 받아 적었다!',
+              weight: 55,
+              statDeltas: {StatType.wisdom: 0.5, StatType.intelligence: 0.4},
+              passionDelta: -4,
+            ),
+            MicroEventOutcome(
+              resultText: '눈만 뜬 채 멍하니 흘려보내 피로만 배로 쌓였다.',
+              weight: 45,
+              passionDelta: -7,
+            ),
+          ],
         ),
         MicroEventChoice(
           id: 'short_nap',
           label: '앞사람 뒤에 숨어 잠시 눈을 붙인다',
-          resultText: '잠깐의 꿀잠으로 머리가 개운해졌다! (열정 +7)',
-          passionDelta: 7,
+          resultText: '잠깐 눈을 감았다.',
+          outcomes: [
+            MicroEventOutcome(
+              resultText: '기적 같은 꿀잠으로 머리가 말끔히 개운해졌다! (열정 +8)',
+              weight: 50,
+              passionDelta: 8,
+            ),
+            MicroEventOutcome(
+              resultText: '코를 골다 교수님께 걸려 교실 뒤에 서서 들었다... (열정 -7)',
+              weight: 50,
+              passionDelta: -7,
+              socialDelta: -1,
+            ),
+          ],
         ),
       ],
     ),
@@ -456,16 +658,39 @@ class WeeklySimulationService {
         MicroEventChoice(
           id: 'share_joy',
           label: '고맙게 받아 함께 나눠 먹는다',
-          resultText: '달콤한 향과 웃음으로 피로가 싹 사라졌다! (열정 +8)',
-          passionDelta: 8,
-          socialDelta: 1,
+          resultText: '파이를 나눠 먹었다.',
+          outcomes: [
+            MicroEventOutcome(
+              resultText: '달콤한 향과 웃음으로 피로가 싹 사라졌다! (열정 +8)',
+              weight: 68,
+              passionDelta: 8,
+              socialDelta: 1,
+            ),
+            MicroEventOutcome(
+              resultText: '보관이 잘못된 파이여서 배탈이 나 하루 종일 고생했다! (열정 -6)',
+              weight: 32,
+              passionDelta: -6,
+              statDeltas: {StatType.vitality: -0.2},
+            ),
+          ],
         ),
         MicroEventChoice(
           id: 'decline_diet',
           label: '정중히 사양하고 공부 노트를 본다',
-          resultText: '조금 아쉬웠지만 집중력은 조금 올랐다. (열정 -3)',
-          statDeltas: {StatType.intelligence: 0.3},
-          passionDelta: -3,
+          resultText: '정중히 사양했다.',
+          outcomes: [
+            MicroEventOutcome(
+              resultText: '아쉬움을 뒤로하고 알차게 복습을 마쳤다!',
+              weight: 55,
+              statDeltas: {StatType.intelligence: 0.4},
+              passionDelta: -2,
+            ),
+            MicroEventOutcome(
+              resultText: '친구가 머쓱해져 분위기가 어색해졌고 괜히 신경이 쓰였다.',
+              weight: 45,
+              passionDelta: -5,
+            ),
+          ],
         ),
       ],
     ),
@@ -477,16 +702,39 @@ class WeeklySimulationService {
         MicroEventChoice(
           id: 'laugh_off',
           label: '가볍게 웃어넘기고 갈 길을 간다',
-          resultText: '여유로운 태도로 기분을 지켰다. (열정 +4)',
-          statDeltas: {StatType.wisdom: 0.4},
-          passionDelta: 4,
+          resultText: '웃어넘겼다.',
+          outcomes: [
+            MicroEventOutcome(
+              resultText: '여유로운 태도가 오히려 멋져 보여 주변의 호평을 받았다! (열정 +5)',
+              weight: 55,
+              statDeltas: {StatType.wisdom: 0.4},
+              passionDelta: 5,
+              socialDelta: 1,
+            ),
+            MicroEventOutcome(
+              resultText: '속으로 꾹 참았지만 괜히 기분이 상해 온종일 찝찝했다.',
+              weight: 45,
+              passionDelta: -6,
+            ),
+          ],
         ),
         MicroEventChoice(
           id: 'brood_angry',
-          label: '마음에 담아 두고 하루 종일 신경 쓴다',
-          resultText: '속이 상해 기운이 뚝 떨어졌다... (열정 -8)',
-          statDeltas: {StatType.strength: 0.3},
-          passionDelta: -8,
+          label: '마음에 담아 두고 실력으로 보여주겠다고 다짐한다',
+          resultText: '이를 악물었다.',
+          outcomes: [
+            MicroEventOutcome(
+              resultText: '분노를 투지로 바꿔 실력을 바짝 끌어올렸다!',
+              weight: 45,
+              statDeltas: {StatType.strength: 0.4, StatType.intelligence: 0.3},
+              passionDelta: 3,
+            ),
+            MicroEventOutcome(
+              resultText: '억울함에 하루 종일 집중이 안 되고 기운만 뚝 떨어졌다...',
+              weight: 55,
+              passionDelta: -8,
+            ),
+          ],
         ),
       ],
     ),
@@ -501,16 +749,40 @@ class WeeklySimulationService {
         MicroEventChoice(
           id: 'return_pouch',
           label: '경비대에 맡긴다',
-          resultText: '주인의 사례금 12G와 신뢰를 함께 얻었다.',
-          goldDelta: 12,
-          socialDelta: 1,
+          resultText: '경비대에 신고했다.',
+          outcomes: [
+            MicroEventOutcome(
+              resultText: '주인의 사례금 14G와 정직한 평판을 함께 얻었다!',
+              weight: 60,
+              goldDelta: 14,
+              socialDelta: 1,
+              passionDelta: 4,
+            ),
+            MicroEventOutcome(
+              resultText: '도리어 소매치기로 의심받아 한참을 해명하느라 지쳤다.',
+              weight: 40,
+              passionDelta: -6,
+            ),
+          ],
         ),
         MicroEventChoice(
           id: 'keep_pouch',
           label: '주위를 살피고 챙긴다',
-          resultText: '20G를 얻었지만 마음이 편치 않다.',
-          goldDelta: 20,
-          statDeltas: {StatType.wisdom: -0.2},
+          resultText: '주머니를 챙겼다.',
+          outcomes: [
+            MicroEventOutcome(
+              resultText: '진짜 은화 22G가 들어 있었다! 찜찜하지만 지갑은 두둑해졌다.',
+              weight: 48,
+              goldDelta: 22,
+              statDeltas: {StatType.wisdom: -0.2},
+            ),
+            MicroEventOutcome(
+              resultText: '장난삼아 둔 돌멩이 주머니였다! 지나가던 상인에게 비웃음만 샀다.',
+              weight: 52,
+              passionDelta: -6,
+              socialDelta: -1,
+            ),
+          ],
         ),
       ],
     ),
@@ -543,6 +815,34 @@ class WeeklySimulationService {
     }
 
     return true;
+  }
+
+  /// 돌발 이벤트 선택지의 여러 결과 중 하나를 가중치 기반으로 무작위 결정한다.
+  MicroEventChoice resolveMicroChoice(MicroEventChoice choice) {
+    if (choice.outcomes.isEmpty) return choice;
+    final totalWeight = choice.outcomes.fold<int>(
+      0,
+      (sum, o) => sum + o.weight,
+    );
+    var roll = _random.nextInt(totalWeight);
+    MicroEventOutcome picked = choice.outcomes.last;
+    for (final outcome in choice.outcomes) {
+      roll -= outcome.weight;
+      if (roll < 0) {
+        picked = outcome;
+        break;
+      }
+    }
+    return MicroEventChoice(
+      id: choice.id,
+      label: choice.label,
+      resultText: picked.resultText,
+      statDeltas: picked.statDeltas,
+      goldDelta: picked.goldDelta,
+      passionDelta: picked.passionDelta,
+      itemAdd: picked.itemAdd,
+      socialDelta: picked.socialDelta,
+    );
   }
 
   /// 열정치를 반영한 실제 성공 확률 계산.

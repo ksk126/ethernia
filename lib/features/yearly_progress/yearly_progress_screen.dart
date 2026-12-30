@@ -493,12 +493,15 @@ class _YearlyProgressScreenState extends State<YearlyProgressScreen> {
       // 해금 조건을 충족한 아카데미 스토리 단계를 이번 주 일정 선택지에 통합한다.
       // (별도 무료 버튼 대신 시간과 열정을 소모해 수업·사교·휴식과 경쟁)
       for (final entry in _academyStoryService.availableStagesFor(character)) {
+        final stepLabel = '${entry.stageIndex + 1}/${entry.track.stages.length}단계';
+        final titleBadge = entry.track.grantTitleName == null
+            ? entry.track.category.label
+            : '${entry.track.category.label} · 목표 칭호: ${entry.track.grantTitleName}';
         options.add(
           WeeklyActivityOption(
             id: 'acad_story_${entry.track.id}_${entry.stageIndex}',
-            title: '${entry.track.title} — ${entry.stage.title}',
-            description:
-                '[${entry.track.category.label} · 칭호: ${entry.track.grantTitleName}] ${entry.track.effectSummary}',
+            title: '${entry.track.title} ($stepLabel) — ${entry.stage.title}',
+            description: '[$titleBadge] ${entry.track.effectSummary}',
             type: WeeklyActivityType.academyStory,
             durationDays: entry.stage.durationDays,
             passionDelta: -entry.stage.passionCost,
@@ -530,7 +533,9 @@ class _YearlyProgressScreenState extends State<YearlyProgressScreen> {
       context: context,
       builder: (dialogContext) => AlertDialog(
         backgroundColor: const Color(0xFF191C2B),
-        title: Text('${track.category.label} · ${stage.title}'),
+        title: Text(
+          '${track.category.label} (${stageIndex + 1}/${track.stages.length}단계) · ${stage.title}',
+        ),
         content: SingleChildScrollView(
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -545,8 +550,21 @@ class _YearlyProgressScreenState extends State<YearlyProgressScreen> {
                 ),
               ),
               const SizedBox(height: 14),
-              ...stage.choices.map(
-                (choice) => Padding(
+              ...stage.choices.map((choice) {
+                final hasCheck =
+                    choice.checkStat != null && choice.checkThreshold != null;
+                final pct = hasCheck
+                    ? (_academyStoryService.calculateChoiceChance(
+                                character,
+                                choice,
+                              ) *
+                              100)
+                          .round()
+                    : null;
+                final btnLabel = hasCheck
+                    ? '${choice.label} (${choice.checkStat!.shortLabel} 판정 $pct%)'
+                    : choice.label;
+                return Padding(
                   padding: const EdgeInsets.only(bottom: 8),
                   child: SizedBox(
                     width: double.infinity,
@@ -557,11 +575,11 @@ class _YearlyProgressScreenState extends State<YearlyProgressScreen> {
                         side: const BorderSide(color: Color(0xFFB99B61)),
                         foregroundColor: const Color(0xFFE8DCC3),
                       ),
-                      child: Text(choice.label),
+                      child: Text(btnLabel),
                     ),
                   ),
-                ),
-              ),
+                );
+              }),
             ],
           ),
         ),
@@ -574,6 +592,31 @@ class _YearlyProgressScreenState extends State<YearlyProgressScreen> {
       ),
     );
     if (chosen == null || !mounted) return;
+
+    final passed = _academyStoryService.resolveChoiceCheck(character, chosen);
+    final lastDays = Map<String, int>.from(character.academyStoryLastDay)
+      ..[track.id] = character.totalDaysElapsed;
+
+    if (!passed) {
+      final failedUpdated = character.copyWith(
+        passion: (character.passion - 5).clamp(
+          GameConfig.minPassion,
+          GameConfig.maxPassion,
+        ),
+        academyStoryLastDay: lastDays,
+      );
+      await _saveRepository.saveCurrentCharacter(failedUpdated);
+      if (!mounted) return;
+      setState(() => _character = failedUpdated);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            '판정 실패! ${chosen.failureText ?? '조건을 더 키워 나중에 재도전하세요.'} (열정 -5)',
+          ),
+        ),
+      );
+      return;
+    }
 
     var stats = character.stats;
     for (final entry in chosen.statDeltas.entries) {
@@ -593,16 +636,18 @@ class _YearlyProgressScreenState extends State<YearlyProgressScreen> {
     final steps = Map<String, int>.from(character.academyStorySteps);
     final nextStep = stageIndex + 1;
     steps[track.id] = nextStep;
-    final lastDays = Map<String, int>.from(character.academyStoryLastDay)
-      ..[track.id] = character.totalDaysElapsed;
     final titles = Set<String>.from(character.academyTitles);
     final flags = Set<String>.from(character.flags);
     String? titleEarnedNotice;
-    if (nextStep >= track.stages.length &&
-        titles.add(track.grantTitleId)) {
-      flags.add('academy_${track.grantTitleId}');
+    if (track.grantTitleId != null &&
+        nextStep >= track.stages.length &&
+        titles.add(track.grantTitleId!)) {
+      flags.add('academy_${track.grantTitleId!}');
       titleEarnedNotice =
-          ' · 졸업 칭호 [${track.grantTitleName}] 획득!';
+          ' · 모든 단계 완수! 졸업 칭호 [${track.grantTitleName}] 획득!';
+    } else if (nextStep < track.stages.length) {
+      titleEarnedNotice =
+          ' · 진행도 ($nextStep/${track.stages.length}단계 완료 — 다음 단계 조건을 채워 보세요)';
     }
 
     var account = await _saveRepository.loadAccountProgress();
@@ -2252,7 +2297,7 @@ class _YearlyProgressScreenState extends State<YearlyProgressScreen> {
                                 (t) => Padding(
                                   padding: const EdgeInsets.only(bottom: 4),
                                   child: Text(
-                                    '• ${t.track.grantTitleName} (${t.stage.title}): ${t.unmetConditions.join(' · ')}',
+                                    '• ${t.track.grantTitleName ?? t.track.title} (${t.stageIndex + 1}/${t.track.stages.length}단계 · ${t.stage.title}): ${t.unmetConditions.join(' · ')}',
                                     style: const TextStyle(
                                       fontSize: 11,
                                       color: Color(0xFFB9B2A5),
